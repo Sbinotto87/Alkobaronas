@@ -1,4 +1,6 @@
-﻿@{
+﻿@model Alkobaronas.Models.ProviderIndexViewModel
+@using System.Globalization
+@{
     Layout = "_LayoutProvider";
     ViewData["Title"] = "Provider Home Page";
 }
@@ -29,10 +31,10 @@
         <!-- Filter buttons -->
         <div class="text-center mb-4" data-aos="fade-up">
             <button class="filtbtn active" data-f="all">All</button>
-            <button class="filtbtn" data-f="wine">Wine</button>
-            <button class="filtbtn" data-f="beer">Beer</button>
-            <button class="filtbtn" data-f="ciders">Ciders</button>
-            <button class="filtbtn" data-f="spirits">Spirits</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button class="filtbtn" data-f="@c.Name.ToLowerInvariant()">@c.Name</button>
+            }
             <button class="btn btn-success ms-md-3 px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius: 6px; font-size: 0.9rem;">
                 <i class="fas fa-plus-circle me-1"></i> Add New Item
             </button>
@@ -41,186 +43,49 @@
             </button>
         </div>
         <div class="row g-4" id="mgrid">
-            <!-- CARD 1: Wine -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="wine" data-aos="fade-up">
-                <div class="mcard"
-                     data-img="~/img/menu/wine1.jpg"
-                     data-brand="Reserve Estates"
-                     data-title="Cabernet Sauvignon"
-                     data-cat="Wine"
-                     data-bulkcost="$14.50"
-                     data-price="$24.99"
-                     data-stock="45 cases left"
-                     data-cal="13.5% ABV" data-time="750ml"
-                     data-desc="Rich full-bodied red wine with deep notes of blackberry, cassis, and a hint of French oak finish."
-                     data-tags="Red Wine,Reserve,Dry">
-                    <div class="mimg">
-                        <img src="~/img/menu/wine1.jpg" alt="Cabernet Sauvignon" />
-                        <div class="mbdg hot"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Wine &bull; Reserve Estates</div>
-                        <div class="mtit">Cabernet Sauvignon</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $14.50 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $24.99</div>
+            @if (!Model.Products.Any())
+            {
+                <p class="text-center text-muted">No products yet. Products added by the employee will appear here.</p>
+            }
+            @foreach (var p in Model.Products)
+            {
+                <div class="col-sm-6 col-lg-4 mwrap" data-c="@((p.Category?.Name ?? "").ToLowerInvariant())" data-aos="fade-up">
+                    <div class="mcard"
+                         data-img="@p.ImageUrl"
+                         data-brand="@p.Brand"
+                         data-title="@p.Name"
+                         data-cat="@p.Category?.Name"
+                         data-bulkcost="@("$" + p.BulkCost.ToString("0.00", CultureInfo.InvariantCulture))"
+                         data-price="@("$" + p.RetailPrice.ToString("0.00", CultureInfo.InvariantCulture))"
+                         data-stock="@(p.Stock + " " + p.Unit + " left")"
+                         data-cal="@p.Abv" data-time="@p.Volume"
+                         data-desc="@p.Description"
+                         data-tags="@p.Tags">
+                        <div class="mimg">
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
+                            {
+                                <img src="@p.ImageUrl" alt="@p.Name" />
+                            }
+                            else
+                            {
+                                <div style="height:100%;min-height:200px;display:flex;align-items:center;justify-content:center;background:#222;color:#555;font-size:3rem;"><i class="fas fa-wine-bottle"></i></div>
+                            }
+                            <div class="mbdg hot"><i class="fas fa-boxes"></i> Bulk Stock</div>
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@p.Category?.Name &bull; @p.Brand</div>
+                            <div class="mtit">@p.Name</div>
+                            <div class="mdesc"><strong>Bulk Cost:</strong> @("$" + p.BulkCost.ToString("0.00", CultureInfo.InvariantCulture)) / unit</div>
+                            <div class="mfoot">
+                                <div>
+                                    <div class="mprice">Retail: @("$" + p.RetailPrice.ToString("0.00", CultureInfo.InvariantCulture))</div>
+                                </div>
+                                <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
                             </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
                         </div>
                     </div>
                 </div>
-            </div>
-            <!-- CARD 2: Beer -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="beer" data-aos="fade-up" data-aos-delay="80">
-                <div class="mcard"
-                     data-img="~/img/menu/beer1.jpg"
-                     data-brand="Craft Brew Co."
-                     data-title="Hazy IPA"
-                     data-cat="Beer"
-                     data-bulkcost="$8.20"
-                     data-price="$14.99"
-                     data-stock="32 cases left"
-                     data-cal="6.8% ABV" data-time="4-pack (330ml)"
-                     data-desc="Juicy, unfiltered India Pale Ale loaded with tropical citrus and stone fruit hop aromas."
-                     data-tags="IPA,Craft,Unfiltered">
-                    <div class="mimg">
-                        <img src="~/img/menu/beer1.jpg" alt="Hazy IPA" />
-                        <div class="mbdg new"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Beer &bull; Craft Brew Co.</div>
-                        <div class="mtit">Hazy IPA</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $8.20 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $14.99</div>
-                            </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 3: Ciders -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="ciders" data-aos="fade-up" data-aos-delay="160">
-                <div class="mcard"
-                     data-img="~/img/menu/cider1.jpg"
-                     data-brand="Orchard House"
-                     data-title="Crisp Orchard Apple Cider"
-                     data-cat="Ciders"
-                     data-bulkcost="$6.75"
-                     data-price="$11.99"
-                     data-stock="18 cases left"
-                     data-cal="4.5% ABV" data-time="4-pack (500ml)"
-                     data-desc="Crafted from hand-picked fresh pressed heritage apples. Naturally gluten-free."
-                     data-tags="Gluten-Free,Sweet,Refreshing">
-                    <div class="mimg">
-                        <img src="~/img/menu/cider1.jpg" alt="Apple Cider" />
-                        <div class="mbdg"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Ciders &bull; Orchard House</div>
-                        <div class="mtit">Crisp Orchard Apple Cider</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $6.75 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $11.99</div>
-                            </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 4: Spirits -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="spirits" data-aos="fade-up">
-                <div class="mcard"
-                     data-img="~/img/menu/spirit1.jpg"
-                     data-brand="Kentucky Heritage"
-                     data-title="Small Batch Bourbon"
-                     data-cat="Spirits"
-                     data-bulkcost="$28.00"
-                     data-price="$49.99"
-                     data-stock="14 cases left"
-                     data-cal="45.0% ABV" data-time="750ml"
-                     data-desc="Aged in charred white oak barrels yielding rich caramel, vanilla, and toasted nut flavors."
-                     data-tags="Bourbon,Aged,Smooth">
-                    <div class="mimg">
-                        <img src="~/img/menu/spirit1.jpg" alt="Bourbon" />
-                        <div class="mbdg"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Spirits &bull; Kentucky Heritage</div>
-                        <div class="mtit">Small Batch Bourbon</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $28.00 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $49.99</div>
-                            </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 5: Wine -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="wine" data-aos="fade-up" data-aos-delay="80">
-                <div class="mcard"
-                     data-img="~/img/menu/wine2.jpg"
-                     data-brand="Villa Bella"
-                     data-title="Sparkling Prosecco DOC"
-                     data-cat="Wine"
-                     data-bulkcost="$10.00"
-                     data-price="$18.99"
-                     data-stock="27 cases left"
-                     data-cal="11.0% ABV" data-time="750ml"
-                     data-desc="Vibrant Italian sparkling wine with delicate bubbles and refreshing green apple notes."
-                     data-tags="Sparkling,Italian,Brut">
-                    <div class="mimg">
-                        <img src="~/img/menu/wine2.jpg" alt="Prosecco" />
-                        <div class="mbdg new"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Wine &bull; Villa Bella</div>
-                        <div class="mtit">Sparkling Prosecco DOC</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $10.00 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $18.99</div>
-                            </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 6: Spirits -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="spirits" data-aos="fade-up" data-aos-delay="160">
-                <div class="mcard"
-                     data-img="~/img/menu/spirit2.jpg"
-                     data-brand="Botanist Guild"
-                     data-title="London Dry Gin"
-                     data-cat="Spirits"
-                     data-bulkcost="$21.50"
-                     data-price="$36.99"
-                     data-stock="20 cases left"
-                     data-cal="40.0% ABV" data-time="750ml"
-                     data-desc="Distilled with hand-forged botanicals, juniper berries, fresh cucumber, and citrus peel."
-                     data-tags="Gin,Botanical,Cocktail">
-                    <div class="mimg">
-                        <img src="~/img/menu/spirit2.jpg" alt="Gin" />
-                        <div class="mbdg hot"><i class="fas fa-boxes"></i> Bulk Stock</div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Spirits &bull; Botanist Guild</div>
-                        <div class="mtit">London Dry Gin</div>
-                        <div class="mdesc"><strong>Bulk Cost:</strong> $21.50 / unit</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">Retail: $36.99</div>
-                            </div>
-                            <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            }
         </div>
     </div>
 </section>
