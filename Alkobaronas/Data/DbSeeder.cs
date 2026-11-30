@@ -7,6 +7,12 @@ namespace Alkobaronas.Data
         /// <summary>Fills an empty database with the starter catalogue + two demo promotions.</summary>
         public static void Seed(AppDbContext db)
         {
+            SeedCatalogue(db);
+            SeedDemoBuyers(db);
+        }
+
+        private static void SeedCatalogue(AppDbContext db)
+        {
             if (db.Categories.Any()) return;
 
             var wine = new Category { Name = "Wine" };
@@ -71,6 +77,51 @@ namespace Alkobaronas.Data
             db.Discounts.AddRange(
                 new Discount { Name = "Winter Wine Sale", Percentage = 15, Category = wine, StartDate = today.AddDays(3), EndDate = today.AddDays(17) },
                 new Discount { Name = "Gin Week", Percentage = 20, Product = gin, StartDate = today.AddDays(-2), EndDate = today.AddDays(5) });
+
+            db.SaveChanges();
+        }
+
+        /// <summary>
+        /// Demo buyers so the "User List" page has something to show.
+        /// Real purchases will be added to the same tables once checkout is connected.
+        /// </summary>
+        private static void SeedDemoBuyers(AppDbContext db)
+        {
+            if (db.Customers.Any()) return;
+
+            var products = db.Products.ToList();
+            OrderItem Line(string name, decimal price, int qty)
+            {
+                var p = products.FirstOrDefault(x => x.Name == name);
+                return new OrderItem { ProductId = p?.Id, ProductName = name, UnitPrice = p?.RetailPrice ?? price, Quantity = qty };
+            }
+            Order Buy(int daysAgo, int hour, params OrderItem[] items)
+                => new Order { OrderDate = DateTime.Today.AddDays(-daysAgo).AddHours(hour), Items = items.ToList() };
+
+            db.Customers.AddRange(
+                new Customer
+                {
+                    FullName = "Jonas Kazlauskas", Email = "jonas.kazlauskas@example.com", Phone = "+370 600 11111",
+                    Orders = { Buy(2, 18, Line("Cabernet Sauvignon", 24.99m, 2), Line("Hazy IPA", 14.99m, 3)),
+                               Buy(21, 12, Line("Small Batch Bourbon", 49.99m, 1)) }
+                },
+                new Customer
+                {
+                    FullName = "Ieva Petrauskaite", Email = "ieva.petrauskaite@example.com", Phone = "+370 600 22222",
+                    Orders = { Buy(5, 20, Line("Sparkling Prosecco DOC", 18.99m, 6)) }
+                },
+                new Customer
+                {
+                    FullName = "Tomas Jankauskas", Email = "tomas.jankauskas@example.com", Phone = "+370 600 33333",
+                    Orders = { Buy(1, 16, Line("London Dry Gin", 36.99m, 1), Line("Crisp Orchard Apple Cider", 11.99m, 4)),
+                               Buy(14, 19, Line("Hazy IPA", 14.99m, 6)),
+                               Buy(40, 13, Line("Cabernet Sauvignon", 24.99m, 1)) }
+                },
+                new Customer
+                {
+                    FullName = "Ruta Vaitkute", Email = "ruta.vaitkute@example.com", Phone = "+370 600 44444",
+                    Orders = { Buy(9, 15, Line("Crisp Orchard Apple Cider", 11.99m, 2), Line("Sparkling Prosecco DOC", 18.99m, 2)) }
+                });
 
             db.SaveChanges();
         }

@@ -14,6 +14,10 @@ namespace Alkobaronas.Data
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Product> Products => Set<Product>();
         public DbSet<Discount> Discounts => Set<Discount>();
+        public DbSet<Customer> Customers => Set<Customer>();
+        public DbSet<
+        Order> Orders => Set<Order>();
+        public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
         protected override void OnModelCreating(ModelBuilder b)
         {
@@ -37,6 +41,21 @@ namespace Alkobaronas.Data
                 .HasOne(d => d.Category).WithMany(c => c.Discounts)
                 .HasForeignKey(d => d.CategoryId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Purchase history. Deleting a product keeps the order lines (ProductId becomes NULL).
+            b.Entity<Order>()
+                .HasOne(o => o.Customer).WithMany(c => c.Orders)
+                .HasForeignKey(o => o.CustomerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.Entity<OrderItem>().Property(i => i.UnitPrice).HasPrecision(10, 2);
+            b.Entity<OrderItem>()
+                .HasOne(i => i.Order).WithMany(o => o.Items)
+                .HasForeignKey(i => i.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.Entity<OrderItem>()
+                .HasOne(i => i.Product).WithMany()
+                .HasForeignKey(i => i.ProductId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 }

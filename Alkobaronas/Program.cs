@@ -43,6 +43,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
+    SchemaUpdater.EnsureCustomerTables(db); // adds the purchase tables to an older database
     DbSeeder.Seed(db);
 }
 

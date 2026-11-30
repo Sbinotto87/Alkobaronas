@@ -65,3 +65,35 @@ INSERT INTO `Products` (`Name`,`Brand`,`CategoryId`,`BulkCost`,`RetailPrice`,`St
 INSERT INTO `Discounts` (`Name`,`Percentage`,`StartDate`,`EndDate`,`ProductId`,`CategoryId`) VALUES
 ('Winter Wine Sale', 15, CURDATE() + INTERVAL 3 DAY, CURDATE() + INTERVAL 17 DAY, NULL, (SELECT `Id` FROM `Categories` WHERE `Name`='Wine')),
 ('Gin Week',         20, CURDATE() - INTERVAL 2 DAY, CURDATE() + INTERVAL 5 DAY,  (SELECT `Id` FROM `Products` WHERE `Name`='London Dry Gin'), NULL);
+
+-- ---------------- purchase history (used by the Employee "User List" page) ----------------
+CREATE TABLE IF NOT EXISTS `Customers` (
+  `Id` INT NOT NULL AUTO_INCREMENT,
+  `FullName` VARCHAR(100) NOT NULL,
+  `Email` VARCHAR(120) NOT NULL DEFAULT '',
+  `Phone` VARCHAR(40) NOT NULL DEFAULT '',
+  PRIMARY KEY (`Id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `Orders` (
+  `Id` INT NOT NULL AUTO_INCREMENT,
+  `CustomerId` INT NOT NULL,
+  `OrderDate` DATETIME(6) NOT NULL,
+  PRIMARY KEY (`Id`),
+  KEY `IX_Orders_CustomerId` (`CustomerId`),
+  CONSTRAINT `FK_Orders_Customers_CustomerId` FOREIGN KEY (`CustomerId`) REFERENCES `Customers` (`Id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `OrderItems` (
+  `Id` INT NOT NULL AUTO_INCREMENT,
+  `OrderId` INT NOT NULL,
+  `ProductId` INT NULL,
+  `ProductName` VARCHAR(120) NOT NULL,
+  `UnitPrice` DECIMAL(10,2) NOT NULL,
+  `Quantity` INT NOT NULL,
+  PRIMARY KEY (`Id`),
+  KEY `IX_OrderItems_OrderId` (`OrderId`),
+  KEY `IX_OrderItems_ProductId` (`ProductId`),
+  CONSTRAINT `FK_OrderItems_Orders_OrderId` FOREIGN KEY (`OrderId`) REFERENCES `Orders` (`Id`) ON DELETE CASCADE,
+  CONSTRAINT `FK_OrderItems_Products_ProductId` FOREIGN KEY (`ProductId`) REFERENCES `Products` (`Id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -33,6 +33,17 @@ namespace Alkobaronas.Controllers
             return View(vm);
         }
 
+        // ===================== USER LIST (everyone who bought something) =====================
+
+        public async Task<IActionResult> UserList()
+        {
+            var customers = await _db.Customers
+                .Include(c => c.Orders).ThenInclude(o => o.Items)
+                .OrderBy(c => c.FullName)
+                .ToListAsync();
+            return View(customers);
+        }
+
         // ===================== PRODUCTS =====================
 
         [HttpPost, ValidateAntiForgeryToken]
