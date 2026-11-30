@@ -53,6 +53,10 @@ namespace Alkobaronas.Controllers
             {
                 return RedirectToAction("Index", "HomeProvider");
             }
+            else if (normalizedUser == "employee")
+            {
+                return RedirectToAction("Index", "Employee");
+            }
             else
             {
                 // Fallback for custom entries
