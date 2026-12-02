@@ -32,23 +32,36 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* ============================================================
-       INVENTORY POPUP MODAL LOGIC (Brand, Bulk Cost, Name, Stock Left)
+       INVENTORY POPUP MODAL LOGIC (Bulk Cost, Name, Stock Left)
        ============================================================ */
     var menuPop = document.getElementById('menuPop');
-    var mpQty = 12; // Default starting bulk quantity/cases
+    var activeItemId = null;
+    var activeRetailPrice = 0;
+    var mpQty = 12;
+
+    function toNum(val, fallback) {
+        if (fallback === undefined) fallback = 0;
+        var n = Number(String(val == null ? '' : val).trim().replace(',', '.'));
+        return Number.isFinite(n) ? n : fallback;
+    }
 
     function openMenuPop(card) {
-        var img = card.getAttribute('data-img');
+        activeItemId = Number(card.getAttribute('data-id') || 0);
+        activeRetailPrice = toNum(card.getAttribute('data-price'), 0);
+
+        var img = card.getAttribute('data-img') || '';
         var brand = card.getAttribute('data-brand') || '';
-        var title = card.getAttribute('data-title');
-        var cat = card.getAttribute('data-cat');
-        var bulkCost = card.getAttribute('data-bulkcost');
-        var price = card.getAttribute('data-price');
-        var stockLeft = card.getAttribute('data-stock') || 'Unknown stock';
-        var desc = card.getAttribute('data-desc');
+        var title = card.getAttribute('data-title') || '';
+        var cat = card.getAttribute('data-cat') || '';
+        var rawBulk = card.getAttribute('data-bulk-price');
+        var bulkCost = (rawBulk && rawBulk.toLowerCase() !== 'null' && rawBulk.toLowerCase() !== 'nan')
+            ? toNum(rawBulk, 0).toFixed(2)
+            : '0.00';
+        var price = activeRetailPrice.toFixed(2);
+        var stockLeft = card.getAttribute('data-stock') || '0';
+        var desc = card.getAttribute('data-desc') || '';
         var tags = card.getAttribute('data-tags') || '';
 
-        // Populate Modal Fields safely
         var mpImg = document.getElementById('mpImg');
         if (mpImg) {
             mpImg.setAttribute('src', img);
@@ -66,20 +79,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var mpPrice = document.getElementById('mpPrice');
         if (mpPrice) {
-            mpPrice.innerHTML = '<strong>Current Bulk Cost:</strong> <span style="color:#28a745;">' + bulkCost + '</span> ' +
-                '<span style="margin-left:15px;color:#aaa;font-size:.9rem;">Retail: ' + price + '</span>';
+            mpPrice.innerHTML = '<strong>Current Bulk Cost:</strong> <span style="color:#28a745;">€' + bulkCost + '</span> ' +
+                '<span style="margin-left:15px;color:#aaa;font-size:.9rem;">Retail: €' + price + '</span>';
         }
 
-        // Show Amount Left in Stock
+        var mpBulkCostLabel = document.getElementById('mpBulkCostLabel');
+        if (mpBulkCostLabel) mpBulkCostLabel.textContent = '';
+
         var mpStockLeft = document.getElementById('mpStockLeft');
         if (mpStockLeft) {
             mpStockLeft.innerHTML = '<i class="fas fa-warehouse"></i> Amount Left: <span style="color:#f39c12;">' + stockLeft + '</span>';
         }
 
-        // Populate the editable bulk price input field
         var mpBulkPriceInput = document.getElementById('mpBulkPriceInput');
         if (mpBulkPriceInput) {
-            mpBulkPriceInput.value = bulkCost || '';
+            mpBulkPriceInput.value = bulkCost;
         }
 
         var mpTags = document.getElementById('mpTags');
@@ -89,30 +103,30 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
         }
 
-        mpQty = 12; // Reset quantity counter default
+        mpQty = Math.max(0, Math.trunc(toNum(stockLeft, 12)));
         var mpQnum = document.getElementById('mpQnum');
         if (mpQnum) mpQnum.textContent = mpQty;
 
         var mpAddCart = document.getElementById('mpAddCart');
         if (mpAddCart) {
-            mpAddCart.innerHTML = '<i class="fas fa-edit"></i> Modify';
+            mpAddCart.innerHTML = '<i class="fas fa-save"></i> Modify';
             mpAddCart.style.background = '';
+            mpAddCart.disabled = false;
         }
 
         if (menuPop) {
             menuPop.classList.add('open');
+            menuPop.style.display = 'flex';
             document.body.style.overflow = 'hidden';
         }
     }
 
-    // Attach click listeners to inventory cards
     document.querySelectorAll('.mcard').forEach(function (card) {
         card.addEventListener('click', function () {
             openMenuPop(this);
         });
     });
 
-    // Modify button on card triggers popup without card double-firing
     document.querySelectorAll('.madd').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
             e.stopPropagation();
@@ -121,7 +135,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // Close Popup events
     var mpClose = document.getElementById('mpClose');
     if (mpClose) {
         mpClose.addEventListener('click', closeMenuPop);
@@ -136,11 +149,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function closeMenuPop() {
         if (menuPop) {
             menuPop.classList.remove('open');
+            menuPop.style.display = 'none';
             document.body.style.overflow = '';
         }
     }
 
-    // Quantity Plus/Minus controls
     var mpPlus = document.getElementById('mpPlus');
     var mpMinus = document.getElementById('mpMinus');
     var mpQnum = document.getElementById('mpQnum');
@@ -154,37 +167,56 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (mpMinus) {
         mpMinus.addEventListener('click', function () {
-            if (mpQty > 1) {
+            if (mpQty > 0) {
                 mpQty--;
                 if (mpQnum) mpQnum.textContent = mpQty;
             }
         });
     }
 
-    // Modify Submit Button inside the modal
+    // Save Bulk Price (and stock) to database via HomeProvider/ModifyItem
     var mpAddCart = document.getElementById('mpAddCart');
     if (mpAddCart) {
-        mpAddCart.addEventListener('click', function () {
-            var productTitle = document.getElementById('mpTitle') ? document.getElementById('mpTitle').textContent : 'Item';
-            var updatedBulkPrice = document.getElementById('mpBulkPriceInput') ? document.getElementById('mpBulkPriceInput').value : '';
-            var updatedQuantity = mpQnum ? mpQnum.textContent : '12';
+        mpAddCart.addEventListener('click', async function () {
+            if (!activeItemId) return;
 
-            this.innerHTML = '<i class="fas fa-check"></i> Updated Inventory!';
-            this.style.background = 'linear-gradient(135deg,#28a745,#1e7e34)';
+            var bulkInputEl = document.getElementById('mpBulkPriceInput');
+            var updatedBulkPrice = Math.max(0, toNum(bulkInputEl ? bulkInputEl.value : 0, 0));
+            var updatedQuantity = Math.max(0, Math.trunc(toNum(mpQnum ? mpQnum.textContent : mpQty, 0)));
 
-            // Log update details (ready to connect with your backend API/AJAX call)
-            console.log('Inventory Updated:', {
-                item: productTitle,
-                newBulkPrice: updatedBulkPrice,
-                newQuantity: updatedQuantity
-            });
+            var btn = this;
+            btn.disabled = true;
 
-            var self = this;
-            setTimeout(function () {
-                closeMenuPop();
-                self.innerHTML = '<i class="fas fa-edit"></i> Modify';
-                self.style.background = '';
-            }, 1200);
+            try {
+                var res = await fetch('/HomeProvider/ModifyItem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: activeItemId,
+                        kaina: activeRetailPrice,
+                        didmenineKaina: updatedBulkPrice,
+                        likutis: updatedQuantity
+                    })
+                });
+
+                if (!res.ok) {
+                    var err = await res.json().catch(function () { return {}; });
+                    alert(err.message || 'Failed to update bulk price.');
+                    btn.disabled = false;
+                    return;
+                }
+
+                btn.innerHTML = '<i class="fas fa-check"></i> Updated Inventory!';
+                btn.style.background = 'linear-gradient(135deg,#28a745,#1e7e34)';
+
+                setTimeout(function () {
+                    location.reload();
+                }, 500);
+            } catch (ex) {
+                console.error('Error updating bulk price:', ex);
+                alert('Network error while updating bulk price.');
+                btn.disabled = false;
+            }
         });
     }
 
@@ -196,7 +228,6 @@ document.addEventListener('DOMContentLoaded', function () {
     var recurringClose = document.getElementById('recurringClose');
     var recurringOrderForm = document.getElementById('recurringOrderForm');
 
-    // Open Recurring Order Modal
     if (openRecurringBtn && recurringPop) {
         openRecurringBtn.addEventListener('click', function () {
             recurringPop.style.display = 'flex';
@@ -204,14 +235,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Close Recurring Order Modal via 'X' button
     if (recurringClose && recurringPop) {
         recurringClose.addEventListener('click', function () {
             closeRecurringModal();
         });
     }
 
-    // Close when clicking backdrop outside box
     if (recurringPop) {
         recurringPop.addEventListener('click', function (e) {
             if (e.target === this) {
@@ -227,23 +256,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Handle form submission / accepting recurring order
     if (recurringOrderForm) {
-        recurringOrderForm.addEventListener('submit', function (e) {
+        recurringOrderForm.addEventListener('submit', async function (e) {
             e.preventDefault();
 
-            var months = document.getElementById('recMonthsInput').value;
+            var months = Math.max(1, Math.trunc(toNum(document.getElementById('recMonthsInput').value, 1)));
             var selectedItems = [];
 
-            // Loop through item rows to gather checked items and their quantities
             var itemRows = recurringPop.querySelectorAll('.d-flex.align-items-center.justify-content-between');
             itemRows.forEach(function (row) {
                 var checkbox = row.querySelector('.rec-item-check');
                 var qtyInput = row.querySelector('.rec-qty');
                 if (checkbox && checkbox.checked) {
                     selectedItems.push({
-                        name: checkbox.value,
-                        quantity: qtyInput ? qtyInput.value : '1'
+                        prekeId: Number(checkbox.getAttribute('data-id')),
+                        kiekis: Math.max(1, Math.trunc(toNum(qtyInput ? qtyInput.value : 1, 1)))
                     });
                 }
             });
@@ -253,28 +280,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            var orderData = {
-                frequencyMonths: months,
-                items: selectedItems
-            };
+            var res = await fetch('/HomeProvider/ScheduleRecurring', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    everyMonths: months,
+                    items: selectedItems
+                })
+            });
 
-            console.log('Recurring Order Accepted:', orderData);
-
-            // Visual success feedback
-            var submitBtn = document.getElementById('acceptRecurringBtn');
-            if (submitBtn) {
-                var originalHTML = submitBtn.innerHTML;
-                submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Recurring Order Scheduled!';
-                submitBtn.style.background = '#28a745';
-                submitBtn.style.borderColor = '#28a745';
-
+            if (res.ok) {
+                var submitBtn = document.getElementById('acceptRecurringBtn');
+                if (submitBtn) {
+                    submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Recurring Order Scheduled!';
+                    submitBtn.style.background = '#28a745';
+                    submitBtn.style.borderColor = '#28a745';
+                }
                 setTimeout(function () {
-                    submitBtn.innerHTML = originalHTML;
-                    submitBtn.style.background = '';
-                    submitBtn.style.borderColor = '';
-                    recurringOrderForm.reset();
-                    closeRecurringModal();
-                }, 1300);
+                    location.reload();
+                }, 700);
             }
         });
     }
@@ -287,7 +311,6 @@ document.addEventListener('DOMContentLoaded', function () {
     var addProductClose = document.getElementById('addProductClose');
     var addProductForm = document.getElementById('addProductForm');
 
-    // Open Add Product Modal
     if (openAddProductBtn && addProductPop) {
         openAddProductBtn.addEventListener('click', function () {
             addProductPop.style.display = 'flex';
@@ -295,14 +318,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Close Add Product Modal via 'X' button
     if (addProductClose && addProductPop) {
         addProductClose.addEventListener('click', function () {
             closeAddProductModal();
         });
     }
 
-    // Close Add Product Modal when clicking the dark backdrop outside the box
     if (addProductPop) {
         addProductPop.addEventListener('click', function (e) {
             if (e.target === this) {
@@ -318,35 +339,35 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Handle form submission for adding a new product
     if (addProductForm) {
-        addProductForm.addEventListener('submit', function (e) {
+        addProductForm.addEventListener('submit', async function (e) {
             e.preventDefault();
 
-            // Gather input values (ready for backend / database API integration)
-            var inputs = addProductForm.querySelectorAll('input, select, textarea');
-            var newItemData = {};
-            inputs.forEach(function (input, index) {
-                newItemData['field_' + index] = input.value;
+            var payload = {
+                pavadinimas: document.getElementById('newPavadinimas').value,
+                kategorijaId: Number(document.getElementById('newKategorijaId').value),
+                kaina: toNum(document.getElementById('newKaina').value, 0),
+                didmenineKaina: toNum(document.getElementById('newDidmenineKaina').value, 0),
+                turis: toNum(document.getElementById('newTuris').value, 0.75),
+                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('newLikutis').value, 0))),
+                aprasymas: document.getElementById('newAprasymas').value
+            };
+
+            var res = await fetch('/HomeProvider/AddProduct', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
             });
 
-            console.log('New Inventory Item Submitted:', newItemData);
-
-            // Give visual feedback and close
-            var submitBtn = addProductForm.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                var originalText = submitBtn.innerHTML;
-                submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Item Added Successfully!';
-                submitBtn.style.background = '#28a745';
-
+            if (res.ok) {
+                var submitBtn = addProductForm.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Item Added Successfully!';
+                    submitBtn.style.background = '#28a745';
+                }
                 setTimeout(function () {
-                    submitBtn.innerHTML = originalText;
-                    submitBtn.style.background = '';
-                    addProductForm.reset();
-                    closeAddProductModal();
-
-                    // Optional: reload page or dynamically insert card into #mgrid here
-                }, 1200);
+                    location.reload();
+                }, 700);
             }
         });
     }

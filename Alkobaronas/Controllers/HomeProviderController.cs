@@ -39,7 +39,7 @@ namespace Alkobaronas.Controllers
 
             const string prodSql = @"
                 SELECT p.id, p.kategorija_id, k.pavadinimas AS kategorija,
-                       p.pavadinimas, p.aprasymas, p.kaina, p.turis,
+                       p.pavadinimas, p.aprasymas, p.kaina, p.didmenine_kaina, p.turis,
                        COALESCE(s.likutis, 0) AS likutis,
                        COALESCE(s.minimalus_likutis, 0) AS minimalus_likutis,
                        COALESCE(s.automatinis_papildymas, FALSE) AS automatinis_papildymas,
@@ -62,6 +62,7 @@ namespace Alkobaronas.Controllers
                         Pavadinimas = reader.GetString("pavadinimas"),
                         Aprasymas = reader.IsDBNull(reader.GetOrdinal("aprasymas")) ? null : reader.GetString("aprasymas"),
                         Kaina = reader.GetDecimal("kaina"),
+                        DidmenineKaina = reader.GetDecimal("didmenine_kaina"),
                         Turis = reader.GetDecimal("turis"),
                         Likutis = reader.GetInt32("likutis"),
                         MinimalusLikutis = reader.GetInt32("minimalus_likutis"),
@@ -76,10 +77,16 @@ namespace Alkobaronas.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> ModifyItem([FromBody] ModifyItemRequest req)
+        public async Task<IActionResult> ModifyItem([FromBody] ModifyItemRequest? req)
         {
-            if (req.Kaina < 0 || req.Likutis < 0)
-                return BadRequest(new { message = "Kaina ir likutis negali būti neigiami." });
+            if (req == null)
+                return BadRequest(new { message = "Neteisinga užklausos struktūra (tuščias arba netinkamas JSON)." });
+
+            if (req.Id == 0)
+                return BadRequest(new { message = "Nenurodytas prekės ID." });
+
+            if (req.Kaina < 0 || req.DidmenineKaina < 0 || req.Likutis < 0)
+                return BadRequest(new { message = "Kaina, didmeninė kaina ir likutis negali būti neigiami." });
 
             await using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
@@ -87,19 +94,20 @@ namespace Alkobaronas.Controllers
 
             try
             {
-                await using (var cmd = new MySqlCommand("UPDATE preke SET kaina = @kaina WHERE id = @id", conn, tx))
+                await using (var cmd = new MySqlCommand("UPDATE preke SET kaina = @kaina, didmenine_kaina = @didmenineKaina WHERE id = @id", conn, tx))
                 {
                     cmd.Parameters.AddWithValue("@kaina", req.Kaina);
+                    cmd.Parameters.AddWithValue("@didmenineKaina", req.DidmenineKaina);
                     cmd.Parameters.AddWithValue("@id", req.Id);
                     await cmd.ExecuteNonQueryAsync();
                 }
 
                 const string stockSql = @"
-                    INSERT INTO sandelio_irasas (preke_id, likutis, paskutinio_atnaujinimo_data)
-                    VALUES (@prekeId, @likutis, CURRENT_DATE)
-                    ON DUPLICATE KEY UPDATE
-                        likutis = VALUES(likutis),
-                        paskutinio_atnaujinimo_data = CURRENT_DATE;";
+            INSERT INTO sandelio_irasas (preke_id, likutis, paskutinio_atnaujinimo_data)
+            VALUES (@prekeId, @likutis, CURRENT_DATE)
+            ON DUPLICATE KEY UPDATE
+                likutis = VALUES(likutis),
+                paskutinio_atnaujinimo_data = CURRENT_DATE;";
 
                 await using (var scmd = new MySqlCommand(stockSql, conn, tx))
                 {
@@ -121,7 +129,7 @@ namespace Alkobaronas.Controllers
         [HttpPost]
         public async Task<IActionResult> AddProduct([FromBody] AddProductRequest req)
         {
-            if (string.IsNullOrWhiteSpace(req.Pavadinimas) || req.Kaina < 0 || req.Turis <= 0 || req.Likutis < 0)
+            if (string.IsNullOrWhiteSpace(req.Pavadinimas) || req.Kaina < 0 || req.DidmenineKaina < 0 || req.Turis <= 0 || req.Likutis < 0)
                 return BadRequest(new { message = "Patikrinkite įvestus prekės laukus." });
 
             await using var conn = new MySqlConnection(_connectionString);
@@ -131,8 +139,8 @@ namespace Alkobaronas.Controllers
             try
             {
                 const string insertProd = @"
-                    INSERT INTO preke (kategorija_id, pavadinimas, aprasymas, kaina, turis)
-                    VALUES (@katId, @pav, @apr, @kaina, @turis);
+                    INSERT INTO preke (kategorija_id, pavadinimas, aprasymas, kaina, didmenine_kaina, turis)
+                    VALUES (@katId, @pav, @apr, @kaina, @didmenineKaina, @turis);
                     SELECT LAST_INSERT_ID();";
 
                 uint newId;
@@ -142,6 +150,7 @@ namespace Alkobaronas.Controllers
                     cmd.Parameters.AddWithValue("@pav", req.Pavadinimas.Trim());
                     cmd.Parameters.AddWithValue("@apr", (object?)req.Aprasymas ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@kaina", req.Kaina);
+                    cmd.Parameters.AddWithValue("@didmenineKaina", req.DidmenineKaina);
                     cmd.Parameters.AddWithValue("@turis", req.Turis);
                     newId = Convert.ToUInt32(await cmd.ExecuteScalarAsync());
                 }
@@ -154,7 +163,6 @@ namespace Alkobaronas.Controllers
                 {
                     scmd.Parameters.AddWithValue("@prekeId", newId);
                     scmd.Parameters.AddWithValue("@likutis", req.Likutis);
-                cmdAddMin:
                     scmd.Parameters.AddWithValue("@minLik", req.MinimalusLikutis);
                     await scmd.ExecuteNonQueryAsync();
                 }

@@ -19,6 +19,7 @@ namespace Alkobaronas.Models
         public string Pavadinimas { get; set; } = string.Empty;
         public string? Aprasymas { get; set; }
         public decimal Kaina { get; set; }
+        public decimal DidmenineKaina { get; set; }
         public decimal Turis { get; set; }
         public int Likutis { get; set; }
         public int MinimalusLikutis { get; set; }
@@ -37,6 +38,7 @@ namespace Alkobaronas.Models
     {
         public uint Id { get; set; }
         public decimal Kaina { get; set; }
+        public decimal DidmenineKaina { get; set; }
         public int Likutis { get; set; }
     }
 
@@ -45,6 +47,7 @@ namespace Alkobaronas.Models
         public string Pavadinimas { get; set; } = string.Empty;
         public uint KategorijaId { get; set; }
         public decimal Kaina { get; set; }
+        public decimal DidmenineKaina { get; set; }
         public decimal Turis { get; set; } = 0.75m;
         public int Likutis { get; set; }
         public int MinimalusLikutis { get; set; } = 10;

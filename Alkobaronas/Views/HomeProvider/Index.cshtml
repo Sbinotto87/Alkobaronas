@@ -47,6 +47,7 @@
                          data-title="@item.Pavadinimas"
                          data-cat="@item.Kategorija"
                          data-price="@item.Kaina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                         data-bulk-price="@item.DidmenineKaina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
                          data-stock="@item.Likutis"
                          data-vol="@item.Turis"
                          data-desc="@item.Aprasymas">
@@ -61,6 +62,7 @@
                             <div class="mfoot">
                                 <div>
                                     <div class="mprice">&euro;@item.Kaina.ToString("0.00")</div>
+                                    <div class="mbulkprice" style="font-size:0.8rem; color:#aaa;">Bulk: &euro;@item.DidmenineKaina.ToString("0.00")</div>
                                 </div>
                                 <button type="button" class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
                             </div>
@@ -84,18 +86,16 @@
             <div id="mpPrice"></div>
             <div id="mpStockLeft" style="font-size:.9rem; color:#f39c12; margin: 8px 0; font-weight:600;"></div>
 
+            <div class="mpqty-edit" style="display:flex; align-items:center; gap:10px; margin: 8px 0;">
+                <span id="mpQnum" style="font-weight:600;">0</span>
+            </div>
+
             <div class="mpbulk-edit" style="margin: 12px 0;">
-                <label for="mpBulkPriceInput" style="font-size:.85rem;color:#ccc;display:block;margin-bottom:4px;">Price (&euro;):</label>
+                <label for="mpBulkPriceInput" style="font-size:.85rem;color:#ccc;display:block;margin-bottom:4px;">Bulk Price (&euro;):</label>
                 <input type="number" step="0.01" min="0" id="mpBulkPriceInput" style="width:100%; padding:8px 12px; background:#222; color:#f39c12; border:1px solid #444; border-radius:4px; font-size:.95rem;" />
             </div>
 
-            <div class="mpqty">
-                <label for="mpQnum" style="font-size:.85rem;color:#ccc;margin-right:8px;">Stock Quantity:</label>
-                <button type="button" class="mpqbtn" id="mpMinus">-</button>
-                <span class="mpqnum" id="mpQnum">10</span>
-                <button type="button" class="mpqbtn" id="mpPlus">+</button>
-            </div>
-            <button type="button" class="mpaddcart" id="mpAddCart"><i class="fas fa-save"></i> Save Changes</button>
+            <button type="button" class="mpaddcart" id="mpAddCart"><i class="fas fa-save"></i> Modify</button>
         </div>
     </div>
 </div>
@@ -159,15 +159,19 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="form-label" style="font-size:0.85rem; color:#ccc;">Price (&euro;)</label>
                     <input type="number" step="0.01" min="0" id="newKaina" class="form-control bg-dark text-light border-secondary" required />
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Bulk Price (&euro;)</label>
+                    <input type="number" step="0.01" min="0" id="newDidmenineKaina" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
                     <label class="form-label" style="font-size:0.85rem; color:#ccc;">Volume (L)</label>
                     <input type="number" step="0.001" min="0.001" id="newTuris" class="form-control bg-dark text-light border-secondary" value="0.750" required />
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="form-label" style="font-size:0.85rem; color:#ccc;">Initial Stock</label>
                     <input type="number" min="0" id="newLikutis" class="form-control bg-dark text-light border-secondary" value="20" required />
                 </div>
@@ -194,20 +198,50 @@
         if (typeof AOS !== 'undefined') { AOS.init(); }
 
         let activeItemId = null;
+        let activeRetailPrice = 0;
 
-        document.querySelectorAll('.mcard .madd').forEach(btn => {
+        const toNum = (val, fallback = 0) => {
+            const n = Number(String(val ?? '').trim().replace(',', '.'));
+            return Number.isFinite(n) ? n : fallback;
+        };
+
+        document.querySelectorAll('.mcard .madd').forEach(oldBtn => {
+            const btn = oldBtn.cloneNode(true);
+            oldBtn.replaceWith(btn);
+
             btn.addEventListener('click', (e) => {
+                e.preventDefault();
                 e.stopPropagation();
+
                 const card = btn.closest('.mcard');
+                if (!card) return;
+
                 activeItemId = Number(card.dataset.id);
-                document.getElementById('mpTitle').textContent = card.dataset.title;
-                document.getElementById('mpCat').textContent = card.dataset.cat;
+
+                const rawPrice = card.dataset.price;
+                const rawBulk = card.dataset.bulkPrice;
+                const rawStock = card.dataset.stock;
+
+                activeRetailPrice = toNum(rawPrice, 0);
+                const priceText = activeRetailPrice.toFixed(2);
+                const bulkText = (rawBulk && rawBulk.toLowerCase() !== 'null' && rawBulk.toLowerCase() !== 'nan')
+                    ? toNum(rawBulk, 0).toFixed(2)
+                    : '0.00';
+                const stockText = String(Math.max(0, Math.trunc(toNum(rawStock, 0))));
+
+                document.getElementById('mpTitle').textContent = card.dataset.title || '';
+                document.getElementById('mpCat').textContent = card.dataset.cat || '';
                 document.getElementById('mpDesc').textContent = card.dataset.desc || '';
-                document.getElementById('mpBulkPriceInput').value = card.dataset.price;
-                document.getElementById('mpQnum').textContent = card.dataset.stock;
-                document.getElementById('mpStockLeft').textContent = `Current stock: ${card.dataset.stock} pcs`;
+                document.getElementById('mpPrice').textContent = `Current Bulk Cost: €${bulkText}`;
+                document.getElementById('mpBulkPriceInput').value = bulkText;
+                document.getElementById('mpQnum').textContent = stockText;
+                document.getElementById('mpStockLeft').textContent = `Current stock: ${stockText} pcs`;
                 document.getElementById('menuPop').style.display = 'flex';
             });
+        });
+
+        document.getElementById('mpClose')?.addEventListener('click', () => {
+            document.getElementById('menuPop').style.display = 'none';
         });
 
         document.getElementById('mpMinus')?.addEventListener('click', () => {
@@ -221,17 +255,31 @@
         });
 
         document.getElementById('mpAddCart')?.addEventListener('click', async () => {
+            if (!activeItemId) {
+                console.warn('No activeItemId selected.');
+                return;
+            }
+
             const payload = {
                 id: activeItemId,
-                kaina: Number(document.getElementById('mpBulkPriceInput').value),
-                likutis: Number(document.getElementById('mpQnum').textContent)
+                kaina: activeRetailPrice,
+                didmenineKaina: Math.max(0, toNum(document.getElementById('mpBulkPriceInput')?.value, 0)),
+                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('mpQnum')?.textContent, 0)))
             };
-            const res = await fetch('/Provider/ModifyItem', {
+
+            const res = await fetch('/HomeProvider/ModifyItem', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            if (res.ok) location.reload();
+
+            if (res.ok) {
+                location.reload();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                console.error('ModifyItem failed:', res.status, err);
+                alert(err.message || 'Failed to update bulk price.');
+            }
         });
 
         document.getElementById('addProductForm')?.addEventListener('submit', async (e) => {
@@ -239,12 +287,13 @@
             const payload = {
                 pavadinimas: document.getElementById('newPavadinimas').value,
                 kategorijaId: Number(document.getElementById('newKategorijaId').value),
-                kaina: Number(document.getElementById('newKaina').value),
-                turis: Number(document.getElementById('newTuris').value),
-                likutis: Number(document.getElementById('newLikutis').value),
+                kaina: toNum(document.getElementById('newKaina').value, 0),
+                didmenineKaina: toNum(document.getElementById('newDidmenineKaina').value, 0),
+                turis: toNum(document.getElementById('newTuris').value, 0.75),
+                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('newLikutis').value, 0))),
                 aprasymas: document.getElementById('newAprasymas').value
             };
-            const res = await fetch('/Provider/AddProduct', {
+            const res = await fetch('/HomeProvider/AddProduct', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -260,14 +309,14 @@
                 const chk = r.querySelector('.rec-item-check');
                 const qty = r.querySelector('.rec-qty');
                 if (chk && chk.checked) {
-                    items.push({ prekeId: Number(chk.dataset.id), kiekis: Number(qty.value) });
+                    items.push({ prekeId: Number(chk.dataset.id), kiekis: Math.max(1, Math.trunc(toNum(qty.value, 1))) });
                 }
             });
             const payload = {
-                everyMonths: Number(document.getElementById('recMonthsInput').value),
+                everyMonths: Math.max(1, Math.trunc(toNum(document.getElementById('recMonthsInput').value, 1))),
                 items
             };
-            const res = await fetch('/Provider/ScheduleRecurring', {
+            const res = await fetch('/HomeProvider/ScheduleRecurring', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
