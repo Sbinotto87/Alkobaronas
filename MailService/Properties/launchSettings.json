@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "MailService": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:51823;http://localhost:51824"
+    }
+  }
+}
