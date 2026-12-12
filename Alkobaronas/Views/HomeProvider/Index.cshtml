@@ -1,13 +1,11 @@
 ﻿@model Alkobaronas.Models.ProviderIndexViewModel
 @using System.Globalization
+﻿@model Alkobaronas.Models.ProviderHomeViewModel
 @{
     Layout = "_LayoutProvider";
     ViewData["Title"] = "Provider Home Page";
 }
 
-<!-- ============================================================
-     FIX 1 – SEARCH OVERLAY POPUP
-     ============================================================ -->
 <div id="searchOv">
     <button class="sovclose" id="searchClose"><i class="fas fa-times"></i></button>
     <div class="sovbox">
@@ -19,16 +17,13 @@
     </div>
 </div>
 
-<!-- ============================================================
-     INVENTORY BACK-END CATALOGUE
-     ============================================================ -->
 <section id="menu">
     <div class="container">
         <div class="text-center mb-5" data-aos="fade-up">
             <h2 class="stitle">Back-End <span>Inventory</span></h2>
             <div class="sline"></div>
         </div>
-        <!-- Filter buttons -->
+
         <div class="text-center mb-4" data-aos="fade-up">
             <button class="filtbtn active" data-f="all">All</button>
             @foreach (var c in Model.Categories)
@@ -36,12 +31,18 @@
                 <button class="filtbtn" data-f="@c.Name.ToLowerInvariant()">@c.Name</button>
             }
             <button class="btn btn-success ms-md-3 px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius: 6px; font-size: 0.9rem;">
+            @foreach (var cat in Model.Categories)
+            {
+                <button class="filtbtn" data-f="@cat.Slug">@cat.Pavadinimas</button>
+            }
+            <button type="button" class="btn btn-success ms-md-3 px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius: 6px; font-size: 0.9rem;">
                 <i class="fas fa-plus-circle me-1"></i> Add New Item
             </button>
-            <button class="btn btn-primary ms-md-2 px-3 py-2 fw-semibold shadow-sm" id="openRecurringBtn" style="border-radius: 6px; font-size: 0.9rem;">
+            <button type="button" class="btn btn-primary ms-md-2 px-3 py-2 fw-semibold shadow-sm" id="openRecurringBtn" style="border-radius: 6px; font-size: 0.9rem;">
                 <i class="fas fa-sync-alt me-1"></i> Recurring Order
             </button>
         </div>
+
         <div class="row g-4" id="mgrid">
             @if (!Model.Products.Any())
             {
@@ -81,6 +82,32 @@
                                     <div class="mprice">Retail: @("$" + p.RetailPrice.ToString("0.00", CultureInfo.InvariantCulture))</div>
                                 </div>
                                 <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
+            @foreach (var item in Model.Products)
+            {
+                var catSlug = item.Kategorija.ToLowerInvariant();
+                <div class="col-sm-6 col-lg-4 mwrap" data-c="@catSlug" data-aos="fade-up">
+                    <div class="mcard"
+                         data-id="@item.Id"
+                         data-title="@item.Pavadinimas"
+                         data-cat="@item.Kategorija"
+                         data-price="@item.Kaina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                         data-bulk-price="@item.DidmenineKaina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                         data-stock="@item.Likutis"
+                         data-vol="@item.Turis"
+                         data-desc="@item.Aprasymas">
+                        <div class="mimg">
+                            <div class="mbdg hot"><i class="fas fa-boxes"></i> Stock: @item.Likutis</div>
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@item.Kategorija &bull; @item.Turis.ToString("0.###") L</div>
+                            <div class="mtit">@item.Pavadinimas</div>
+                            <div class="mdesc">@(item.Aprasymas ?? "Sandėlio prekė")</div>
+                            <div class="mfoot">
+                                <div>
+                                    <div class="mprice">&euro;@item.Kaina.ToString("0.00")</div>
+                                    <div class="mbulkprice" style="font-size:0.8rem; color:#aaa;">Bulk: &euro;@item.DidmenineKaina.ToString("0.00")</div>
+                                </div>
+                                <button type="button" class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
                             </div>
                         </div>
                     </div>
@@ -90,122 +117,68 @@
     </div>
 </section>
 
-<!-- ============================================================
-     INVENTORY ITEM MODIFICATION POPUP MODAL
-     ============================================================ -->
+<!-- MODIFY MODAL -->
 <div id="menuPop">
     <div class="mpbox">
-        <button class="mpclose" id="mpClose"><i class="fas fa-times"></i></button>
-        <div class="mpimg"><img id="mpImg" src="" alt="" /></div>
+        <button type="button" class="mpclose" id="mpClose"><i class="fas fa-times"></i></button>
+        <div class="mpimg"></div>
         <div class="mpbody">
             <div id="mpCat"></div>
             <div id="mpTitle"></div>
             <div id="mpDesc"></div>
             <div id="mpPrice"></div>
+            <div class="mpqty-edit" style="display:flex; align-items:center; gap:10px; margin: 12px 0;">
+                <span style="font-size:.85rem; color:#ccc;">Stock Amount:</span>
+                <button type="button" id="mpMinus" class="btn btn-sm btn-secondary" title="Decrease stock" style="flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; opacity: 1; visibility: visible;">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <span id="mpQnum" style="font-weight:600; min-width:30px; text-align:center; font-size:1.05rem;">0</span>
+                <button type="button" id="mpPlus" class="btn btn-sm btn-secondary" title="Increase stock" style="flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; opacity: 1; visibility: visible;">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
 
-            <!-- Amount Left Indicator -->
-            <div id="mpStockLeft" style="font-size:.9rem; color:#f39c12; margin: 8px 0; font-weight:600;"></div>
-
-            <!-- Editable Bulk Price Field -->
             <div class="mpbulk-edit" style="margin: 12px 0;">
-                <label for="mpBulkPriceInput" style="font-size:.85rem;color:#ccc;display:block;margin-bottom:4px;">Set Bulk Price ($):</label>
-                <input type="text" id="mpBulkPriceInput" placeholder="e.g. $14.50" style="width:100%; padding:8px 12px; background:#222; color:#f39c12; border:1px solid #444; border-radius:4px; font-size:.95rem;" />
+                <label for="mpBulkPriceInput" style="font-size:.85rem;color:#ccc;display:block;margin-bottom:4px;">Bulk Price (&euro;):</label>
+                <input type="number" step="0.01" min="0" id="mpBulkPriceInput" style="width:100%; padding:8px 12px; background:#222; color:#f39c12; border:1px solid #444; border-radius:4px; font-size:.95rem;" />
             </div>
 
-            <div class="mpmeta" id="mpMeta"></div>
-            <div class="mpqty">
-                <label for="mpQnum" style="font-size:.85rem;color:#ccc;margin-right:8px;">Bulk Quantity:</label>
-                <button class="mpqbtn" id="mpMinus">-</button>
-                <span class="mpqnum" id="mpQnum">12</span>
-                <button class="mpqbtn" id="mpPlus">+</button>
-                <span style="font-size:.82rem;color:#aaa;margin-left:9px;">cases / units</span>
-            </div>
-            <div class="mptags" id="mpTags"></div>
-            <button class="mpaddcart" id="mpAddCart"><i class="fas fa-edit"></i> Modify Item</button>
+            <button type="button" class="mpaddcart" id="mpAddCart"><i class="fas fa-save"></i> Modify</button>
         </div>
     </div>
 </div>
 
-<!-- ============================================================
-     RECURRING ORDER POPUP MODAL
-     ============================================================ -->
+<!-- RECURRING ORDER MODAL -->
 <div id="recurringOrderPop" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
     <div class="mpbox" style="background:#1a1a1a; color:#fff; padding:30px; border-radius:8px; max-width:650px; width:90%; max-height:90vh; overflow-y:auto; position:relative;">
-        <button class="mpclose" id="recurringClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
-        <h3 class="mb-3" style="font-size:1.4rem;color:#fff; border-bottom:1px solid #333; padding-bottom:10px;"><i class="fas fa-calendar-alt text-primary me-2"></i> Schedule Recurring Order</h3>
+        <button type="button" class="mpclose" id="recurringClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
+        <h3 class="mb-3" style="font-size:1.4rem;color:#fff; border-bottom:1px solid #333; padding-bottom:10px;"><i class="fas fa-calendar-alt text-primary me-2"></i> Schedule Recurring Restock</h3>
 
-        <form id="recurringOrderForm" onsubmit="event.preventDefault();">
+        <form id="recurringOrderForm">
             <div class="mb-3">
                 <label class="form-label" style="font-size:0.85rem; color:#ccc;">Select Items & Quantities</label>
-                <!-- Scrollable checklist of inventory items -->
                 <div class="border border-secondary rounded p-3 bg-dark" style="max-height: 220px; overflow-y: auto;">
-
-                    <!-- Item Row 1 -->
-                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary">
-                        <div class="form-check">
-                            <input class="form-check-input rec-item-check" type="checkbox" value="Cabernet Sauvignon" id="recItem1">
-                            <label class="form-check-label text-light ms-2" for="recItem1">Cabernet Sauvignon <small class="text-muted">(Wine)</small></label>
+                    @foreach (var item in Model.Products)
+                    {
+                        <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary">
+                            <div class="form-check">
+                                <input class="form-check-input rec-item-check" type="checkbox" data-id="@item.Id" id="recItem_@item.Id">
+                                <label class="form-check-label text-light ms-2" for="recItem_@item.Id">
+                                    @item.Pavadinimas <small class="text-muted">(@item.Kategorija)</small>
+                                </label>
+                            </div>
+                            <div class="d-flex align-items-center" style="width: 120px;">
+                                <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="@(item.PapildymoKiekis ?? 12)">
+                                <span class="ms-2 text-muted" style="font-size:0.75rem;">pcs</span>
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center" style="width: 120px;">
-                            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="12" placeholder="Qty">
-                            <span class="ms-2 text-muted" style="font-size:0.75rem;">cases</span>
-                        </div>
-                    </div>
-
-                    <!-- Item Row 2 -->
-                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary">
-                        <div class="form-check">
-                            <input class="form-check-input rec-item-check" type="checkbox" value="Hazy IPA" id="recItem2">
-                            <label class="form-check-label text-light ms-2" for="recItem2">Hazy IPA <small class="text-muted">(Beer)</small></label>
-                        </div>
-                        <div class="d-flex align-items-center" style="width: 120px;">
-                            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="12" placeholder="Qty">
-                            <span class="ms-2 text-muted" style="font-size:0.75rem;">cases</span>
-                        </div>
-                    </div>
-
-                    <!-- Item Row 3 -->
-                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary">
-                        <div class="form-check">
-                            <input class="form-check-input rec-item-check" type="checkbox" value="Crisp Orchard Apple Cider" id="recItem3">
-                            <label class="form-check-label text-light ms-2" for="recItem3">Crisp Orchard Apple Cider <small class="text-muted">(Ciders)</small></label>
-                        </div>
-                        <div class="d-flex align-items-center" style="width: 120px;">
-                            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="12" placeholder="Qty">
-                            <span class="ms-2 text-muted" style="font-size:0.75rem;">cases</span>
-                        </div>
-                    </div>
-
-                    <!-- Item Row 4 -->
-                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-secondary">
-                        <div class="form-check">
-                            <input class="form-check-input rec-item-check" type="checkbox" value="Small Batch Bourbon" id="recItem4">
-                            <label class="form-check-label text-light ms-2" for="recItem4">Small Batch Bourbon <small class="text-muted">(Spirits)</small></label>
-                        </div>
-                        <div class="d-flex align-items-center" style="width: 120px;">
-                            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="12" placeholder="Qty">
-                            <span class="ms-2 text-muted" style="font-size:0.75rem;">cases</span>
-                        </div>
-                    </div>
-
-                    <!-- Item Row 5 -->
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div class="form-check">
-                            <input class="form-check-input rec-item-check" type="checkbox" value="London Dry Gin" id="recItem5">
-                            <label class="form-check-label text-light ms-2" for="recItem5">London Dry Gin <small class="text-muted">(Spirits)</small></label>
-                        </div>
-                        <div class="d-flex align-items-center" style="width: 120px;">
-                            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary rec-qty" min="1" value="12" placeholder="Qty">
-                            <span class="ms-2 text-muted" style="font-size:0.75rem;">cases</span>
-                        </div>
-                    </div>
-
+                    }
                 </div>
             </div>
 
             <div class="mb-4">
                 <label for="recMonthsInput" class="form-label" style="font-size:0.85rem; color:#ccc;">Recurrence Frequency (Every X Months):</label>
-                <input type="number" id="recMonthsInput" class="form-control bg-dark text-light border-secondary" min="1" value="1" placeholder="e.g. 2 months" required />
+                <input type="number" id="recMonthsInput" class="form-control bg-dark text-light border-secondary" min="1" value="1" required />
             </div>
 
             <button type="submit" id="acceptRecurringBtn" class="btn btn-primary w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Accept Recurring Order</button>
@@ -213,56 +186,46 @@
     </div>
 </div>
 
-<!-- ============================================================
-     ADD NEW PRODUCT POPUP MODAL
-     ============================================================ -->
+<!-- ADD PRODUCT MODAL -->
 <div id="addProductPop" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
     <div class="mpbox" style="background:#1a1a1a; color:#fff; padding:30px; border-radius:8px; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; position:relative;">
-        <button class="mpclose" id="addProductClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
+        <button type="button" class="mpclose" id="addProductClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
         <h3 class="mb-4" style="font-size:1.4rem; border-bottom:1px solid #333; color:#fff; padding-bottom:10px;"><i class="fas fa-plus-circle text-success me-2"></i> Add New Inventory Product</h3>
 
-        <form id="addProductForm" onsubmit="event.preventDefault();">
+        <form id="addProductForm">
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label" style="font-size:0.85rem; color:#ccc;">Product Name</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Imperial Stout" required />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Brand / Manufacturer</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Brewery X" required />
+                    <input type="text" id="newPavadinimas" class="form-control bg-dark text-light border-secondary" required />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" style="font-size:0.85rem; color:#ccc;">Category</label>
-                    <select class="form-select bg-dark text-light border-secondary">
-                        <option value="wine">Wine</option>
-                        <option value="beer">Beer</option>
-                        <option value="ciders">Ciders</option>
-                        <option value="spirits">Spirits</option>
+                    <select id="newKategorijaId" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat.Id">@cat.Pavadinimas</option>
+                        }
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Bulk Cost ($)</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. $12.00" required />
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Price (&euro;)</label>
+                    <input type="number" step="0.01" min="0" id="newKaina" class="form-control bg-dark text-light border-secondary" required />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Retail Price ($)</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. $21.99" required />
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Bulk Price (&euro;)</label>
+                    <input type="number" step="0.01" min="0" id="newDidmenineKaina" class="form-control bg-dark text-light border-secondary" required />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Initial Stock (Cases/Units)</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. 25 cases left" required />
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Volume (L)</label>
+                    <input type="number" step="0.001" min="0.001" id="newTuris" class="form-control bg-dark text-light border-secondary" value="0.750" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Initial Stock</label>
+                    <input type="number" min="0" id="newLikutis" class="form-control bg-dark text-light border-secondary" value="20" required />
                 </div>
                 <div class="col-12">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Product Description</label>
-                    <textarea class="form-control bg-dark text-light border-secondary" rows="3" placeholder="Enter product notes, flavor profile, etc..."></textarea>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Image Path / URL</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="~/img/menu/product.jpg" />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Tags (comma separated)</label>
-                    <input type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Dark, Heavy, Seasonal" />
+                    <label class="form-label" style="font-size:0.85rem; color:#ccc;">Description</label>
+                    <textarea id="newAprasymas" class="form-control bg-dark text-light border-secondary" rows="3"></textarea>
                 </div>
                 <div class="col-12 mt-4">
                     <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Save New Product</button>
@@ -272,17 +235,233 @@
     </div>
 </div>
 
-<!-- Back to top -->
+<!-- DUE RECURRING ORDERS MODAL -->
+<div id="dueRecurringPop" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
+    <div class="mpbox" style="background:#1a1a1a; color:#fff; padding:30px; border-radius:8px; max-width:650px; width:90%; max-height:90vh; overflow-y:auto; position:relative;">
+        <button type="button" class="mpclose" id="dueRecurringClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
+        <h3 class="mb-3" style="font-size:1.4rem; color:#fff; border-bottom:1px solid #333; padding-bottom:10px;"><i class="fas fa-bell text-warning me-2"></i> Due Recurring Orders</h3>
+
+        <div class="mb-3">
+            <label class="form-label" style="font-size:0.85rem; color:#ccc;">Due Orders Ready for Confirmation</label>
+            <div class="border border-secondary rounded p-3 bg-dark" style="max-height: 280px; overflow-y: auto;">
+                <table class="table table-dark table-striped table-hover align-middle mb-0" style="font-size:0.9rem;">
+                    <thead>
+                        <tr class="border-secondary">
+                            <th>Order ID</th>
+                            <th>Delivery Date</th>
+                            <th>Items</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dueRecurringTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 <button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-chevron-up"></i></button>
 
 @section Scripts {
-    <!-- Template JS plugins needed for the menu/catalog features -->
     <script src="~/js/aos.js"></script>
     <script src="~/js/swiper-bundle.min.js"></script>
     <script src="~/js/jquery.magnific-popup.min.js"></script>
     <script src="~/js/mainProv.js"></script>
     <script>
-        // Initialize AOS if needed
         if (typeof AOS !== 'undefined') { AOS.init(); }
+
+        let activeItemId = null;
+        let activeRetailPrice = 0;
+
+        const toNum = (val, fallback = 0) => {
+            const n = Number(String(val ?? '').trim().replace(',', '.'));
+            return Number.isFinite(n) ? n : fallback;
+        };
+
+        document.querySelectorAll('.mcard .madd').forEach(oldBtn => {
+            const btn = oldBtn.cloneNode(true);
+            oldBtn.replaceWith(btn);
+
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const card = btn.closest('.mcard');
+                if (!card) return;
+
+                activeItemId = Number(card.dataset.id);
+
+                const rawPrice = card.dataset.price;
+                const rawBulk = card.dataset.bulkPrice;
+                const rawStock = card.dataset.stock;
+
+                activeRetailPrice = toNum(rawPrice, 0);
+                const bulkText = (rawBulk && rawBulk.toLowerCase() !== 'null' && rawBulk.toLowerCase() !== 'nan')
+                    ? toNum(rawBulk, 0).toFixed(2)
+                    : '0.00';
+                const stockText = String(Math.max(0, Math.trunc(toNum(rawStock, 0))));
+
+                document.getElementById('mpTitle').textContent = card.dataset.title || '';
+                document.getElementById('mpCat').textContent = card.dataset.cat || '';
+                document.getElementById('mpDesc').textContent = card.dataset.desc || '';
+                document.getElementById('mpPrice').textContent = `Current Bulk Cost: €${bulkText}`;
+                document.getElementById('mpBulkPriceInput').value = bulkText;
+                document.getElementById('mpQnum').textContent = stockText;
+                const stockLeftEl = document.getElementById('mpStockLeft');
+                if (stockLeftEl) stockLeftEl.textContent = `Current stock: ${stockText} pcs`;
+                document.getElementById('menuPop').style.display = 'flex';
+            });
+        });
+
+        document.getElementById('mpClose')?.addEventListener('click', () => {
+            document.getElementById('menuPop').style.display = 'none';
+        });
+
+        document.getElementById('mpMinus')?.addEventListener('click', () => {
+            const el = document.getElementById('mpQnum');
+            el.textContent = Math.max(0, Number(el.textContent) - 1);
+        });
+
+        document.getElementById('mpPlus')?.addEventListener('click', () => {
+            const el = document.getElementById('mpQnum');
+            el.textContent = Number(el.textContent) + 1;
+        });
+
+        document.getElementById('mpAddCart')?.addEventListener('click', async () => {
+            if (!activeItemId) {
+                console.warn('No activeItemId selected.');
+                return;
+            }
+
+            const payload = {
+                id: activeItemId,
+                kaina: activeRetailPrice,
+                didmenineKaina: Math.max(0, toNum(document.getElementById('mpBulkPriceInput')?.value, 0)),
+                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('mpQnum')?.textContent, 0)))
+            };
+
+            const res = await fetch('/HomeProvider/ModifyItem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                location.reload();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                console.error('ModifyItem failed:', res.status, err);
+                alert(err.message || 'Failed to update bulk price.');
+            }
+        });
+
+        const dueRecurringPop = document.getElementById('dueRecurringPop');
+        const dueRecurringTableBody = document.getElementById('dueRecurringTableBody');
+
+        document.getElementById('dueRecurringClose')?.addEventListener('click', () => {
+            dueRecurringPop.style.display = 'none';
+        });
+
+        function renderDueRecurringOrders(orders) {
+    dueRecurringTableBody.innerHTML = '';
+
+    orders.forEach(order => {
+        const orderId = order.id ?? order.Id;
+        const deliveryRaw = order.pristatymoData ?? order.PristatymoData ?? order.pristatymo_data
+            ?? order.peristatymoData ?? order.PeristatymoData ?? order.peristatymo_data;
+
+        let deliveryFormatted = 'Due now';
+        if (deliveryRaw) {
+            const match = String(deliveryRaw).match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match) {
+                const [y, m, d] = match[1].split('-').map(Number);
+                deliveryFormatted = new Date(y, m - 1, d).toLocaleDateString();
+            } else {
+                const parsed = new Date(deliveryRaw);
+                if (!Number.isNaN(parsed.getTime())) {
+                    deliveryFormatted = parsed.toLocaleDateString();
+                }
+            }
+        }
+
+        const rawItems = order.items ?? order.Items ?? [];
+        const itemsHtml = rawItems.length
+            ? `<ul class="list-unstyled mb-0">${rawItems.map(i => {
+                const name = i.pavadinimas ?? i.Pavadinimas ?? `Item #${i.prekeId ?? i.PrekeId}`;
+                const qty = i.kiekis ?? i.Kiekis ?? 0;
+                return `<li><strong>${name}</strong> &times; ${qty} pcs</li>`;
+            }).join('')}</ul>`
+            : `<span class="text-muted">Order #${orderId}</span>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>#${orderId}</td>
+            <td>${deliveryFormatted}</td>
+            <td>${itemsHtml}</td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-success fw-semibold confirm-rec-btn" data-id="${orderId}">
+                    <i class="fas fa-check me-1"></i> Confirm
+                </button>
+            </td>
+        `;
+        dueRecurringTableBody.appendChild(tr);
+    });
+
+    dueRecurringTableBody.querySelectorAll('.confirm-rec-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = Number(btn.dataset.id);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            const res = await fetch('/HomeProvider/ConfirmRecurringOrder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+
+            if (res.ok) {
+                location.reload();
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirm';
+                const err = await res.json().catch(() => ({}));
+                alert(err.message || 'Failed to confirm recurring order.');
+            }
+        });
+    });
+
+    dueRecurringPop.style.display = 'flex';
+}
+
+        async function checkDueRecurringOrders() {
+            try {
+                const res = await fetch('/HomeProvider/GetDueRecurringOrders', {
+                    cache: 'no-store'
+                });
+                if (!res.ok) {
+                    console.error('GetDueRecurringOrders failed:', res.status, await res.text());
+                    return;
+                }
+
+                const orders = await res.json();
+                const now = new Date();
+
+                const dueOrders = (Array.isArray(orders) ? orders : []).filter(o => {
+                    const rawDate = o.pristatymoData ?? o.PristatymoData ?? o.pristatymo_data
+                        ?? o.peristatymoData ?? o.PeristatymoData ?? o.peristatymo_data;
+                    if (!rawDate) return false;
+                    const parsed = new Date(rawDate);
+                    return !Number.isNaN(parsed.getTime()) && parsed <= now;
+                });
+
+                if (dueOrders.length > 0) {
+                    renderDueRecurringOrders(dueOrders);
+                }
+            } catch (err) {
+                console.error('Error checking due recurring orders:', err);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', checkDueRecurringOrders);
     </script>
 }
