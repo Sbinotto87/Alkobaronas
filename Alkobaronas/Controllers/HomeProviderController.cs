@@ -11,7 +11,7 @@ namespace Alkobaronas.Controllers
 
     public class DueRecurringOrderDto
     {
-        public uint Id { get; set; }
+        public uint Id { get; set; }    
         public DateTime? Data { get; set; }
         public DateTime? PristatymoData { get; set; }
         public int BendrasKiekis { get; set; }
@@ -32,7 +32,7 @@ namespace Alkobaronas.Controllers
 
         public HomeProviderController(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("DefaultConnection")
+            _connectionString = configuration.GetConnectionString("Default")
                 ?? throw new InvalidOperationException("Missing DefaultConnection");
         }
 
