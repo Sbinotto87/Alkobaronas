@@ -1,0 +1,135 @@
+﻿@model Alkobaronas.Models.CartViewModel
+@using Alkobaronas.Models
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Shopping Cart";
+    var canCheckout = Model.Lines.Count > 0 && Model.Address != null && !Model.HasStockProblem;
+}
+ 
+<div class="row w-100 justify-content-center m-0 py-5">
+    <div class="col-md-8 col-lg-7">
+        <div class="card p-4 p-md-5 shadow-lg" style="background-color: #1e1e1e; border: 1px solid #333; border-radius: 12px;">
+ 
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h2 style="font-family: 'Playfair Display', serif; font-weight: 700; color: #fff;">Shopping <span style="color: #ffc107;">Cart</span></h2>
+                <p class="text-muted" style="font-size: 0.9rem;">Review your selected bottles before placing your delivery order</p>
+            </div>
+ 
+            @if (TempData["OrderMessage"] != null)
+            {
+                <div class="alert alert-success text-center" role="alert" style="font-size: 0.88rem;">@TempData["OrderMessage"]</div>
+            }
+            @if (TempData["CartError"] != null)
+            {
+                <div class="alert alert-danger text-center" role="alert" style="font-size: 0.88rem;">@TempData["CartError"]</div>
+            }
+ 
+            @if (Model.Lines.Count == 0)
+            {
+                <div class="text-center text-muted py-4">Your cart is empty.</div>
+            }
+            else
+            {
+                <!-- Selected Items List -->
+                <div class="mb-4">
+                    <h5 class="text-light mb-3" style="font-family: 'Playfair Display', serif;">Selected Items</h5>
+ 
+                    @foreach (var l in Model.Lines)
+                    {
+                        <div class="p-3 mb-3 rounded d-flex align-items-center justify-content-between flex-wrap gap-3" style="background-color: #262626; border: 1px solid #333;">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="@Url.Content("~/img/" + ShopFormat.ProductImage(l.Kategorija))" alt="@l.Pavadinimas" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px;" />
+                                <div>
+                                    <h6 class="text-light mb-0" style="font-family: 'Playfair Display', serif; font-weight: 700; font-size: 0.95rem;">@l.Pavadinimas</h6>
+                                    <small class="text-muted">@ShopFormat.Volume(l.Turis) • @l.Kategorija • @ShopFormat.Money(l.VienetoKaina) each</small>
+                                    @if (l.Kiekis > l.Likutis)
+                                    {
+                                        <div class="text-danger" style="font-size: 0.75rem;">Only @l.Likutis in stock — please reduce the quantity</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-3">
+                                <form asp-action="Update" method="post" class="d-inline-flex align-items-center gap-2 m-0">
+                                    <input type="hidden" name="prekeId" value="@l.PrekeId" />
+                                    <button type="submit" name="delta" value="-1" class="btn btn-outline-secondary btn-sm" style="width: 26px; height: 26px; padding: 0; line-height: 1; color: #fff;">-</button>
+                                    <span class="text-light" style="font-weight: 600; font-size: 0.9rem; min-width: 20px; text-align: center;">@l.Kiekis</span>
+                                    <button type="submit" name="delta" value="1" class="btn btn-outline-secondary btn-sm" style="width: 26px; height: 26px; padding: 0; line-height: 1; color: #fff;">+</button>
+                                </form>
+                                <span style="font-weight: 700; color: #ffc107; font-family: 'Playfair Display', serif; font-size: 1rem;">@ShopFormat.Money(l.Suma)</span>
+                                <form asp-action="Remove" method="post" class="m-0">
+                                    <input type="hidden" name="prekeId" value="@l.PrekeId" />
+                                    <button type="submit" class="btn btn-link text-danger p-0" title="Remove item"><i class="fas fa-trash-alt"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+ 
+                <!-- Summary Box -->
+                <div class="p-3 mb-4 rounded" style="background-color: #262626; border: 1px solid #333;">
+                    <div class="d-flex justify-content-between mb-2" style="font-size: 0.9rem;">
+                        <span class="text-light">Subtotal</span>
+                        <span class="text-light" style="font-weight: 600;">@ShopFormat.Money(Model.Subtotal)</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2" style="font-size: 0.9rem;">
+                        <span class="text-light">Fast Delivery (Mažeikių eifelio bokštas)</span>
+                        <span style="font-weight: 600; color: #198754;">FREE</span>
+                    </div>
+                    <hr style="border-color: #333;" />
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-light" style="font-family: 'Playfair Display', serif; font-weight: 900; font-size: 1.15rem;">Total Amount</span>
+                        <span style="font-family: 'Playfair Display', serif; font-weight: 900; font-size: 1.4rem; color: #ffc107;">@ShopFormat.Money(Model.Subtotal)</span>
+                    </div>
+                </div>
+ 
+                <!-- Delivery address -->
+                <div class="mb-4" style="font-size: 0.88rem;">
+                    @if (Model.Address != null)
+                    {
+                        <span class="text-muted">Delivering to:</span>
+                        <span class="text-light">@Model.Address.Gatve, @Model.Address.Miestas, @Model.Address.PastoKodas</span>
+                        <a href="@Url.Action("Manage", "Account")" style="color: #ffc107; margin-left: 6px;">change</a>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning mb-0" role="alert">
+                            Please <a href="@Url.Action("Manage", "Account")">add a delivery address</a> before ordering.
+                        </div>
+                    }
+                </div>
+ 
+                <!-- Checkout -->
+                <form asp-action="Checkout" method="post">
+                    <div class="mb-3">
+                        <label for="paymentMethod" class="text-light mb-1" style="font-size: 0.85rem;">Payment method</label>
+                        <select id="paymentMethod" name="paymentMethod" class="form-select" required>
+                            <option value="" disabled selected>Choose...</option>
+                            <option value="bank">Bank transfer</option>
+                            <option value="card">Card</option>
+                            <option value="locker">Pay at parcel locker</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label for="notes" class="text-light mb-1" style="font-size: 0.85rem;">Notes for the courier (optional)</label>
+                        <textarea id="notes" name="notes" class="form-control" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-warning py-3" style="font-weight: 600; color: #121212;" disabled="@(!canCheckout)">
+                            <i class="fas fa-check-circle me-1"></i> Proceed to Checkout / Order Now
+                        </button>
+                    </div>
+                </form>
+            }
+ 
+            <!-- Navigation Links -->
+            <div class="text-center mt-4">
+                <a href="@Url.Action("Index", "Home")" style="font-size: 0.85rem; color: #bbb; text-decoration: none;">
+                    <i class="fas fa-arrow-left me-1"></i> Continue Shopping
+                </a>
+            </div>
+ 
+        </div>
+    </div>
+</div>
+ 
