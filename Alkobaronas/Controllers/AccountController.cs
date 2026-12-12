@@ -114,8 +114,12 @@ namespace Alkobaronas.Controllers
 
             return user.Role switch
             {
-                "pardavejas" => RedirectToAction("Index", "HomeProvider"),
+                "tiekejas" => RedirectToAction("Index", "HomeProvider"),
+<<<<<<< Updated upstream
+                // "pardavejas" has no portal yet - send to Home until you build one
+=======
                 // "tiekejas" has no portal yet - send to Home until you build one
+>>>>>>> Stashed changes
                 _ => RedirectToAction("Index", "Home")
             };
         }
