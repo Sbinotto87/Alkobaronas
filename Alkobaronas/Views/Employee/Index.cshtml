@@ -1,0 +1,412 @@
+@model Alkobaronas.Models.ProviderIndexViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    Layout = "_LayoutEmployee";
+    ViewData["Title"] = "Employee Home Page";
+
+    // Data handed to mainProv.js (System.Text.Json escapes < > & so it is safe inside <script>)
+    var productsJson = JsonSerializer.Serialize(Model.Products.Select(p => new
+    {
+        id = p.Id, name = p.Name, brand = p.Brand, categoryId = p.CategoryId,
+        bulkCost = p.BulkCost, retailPrice = p.RetailPrice, stock = p.Stock, unit = p.Unit,
+        volume = p.Volume, abv = p.Abv, description = p.Description, tags = p.Tags, imageUrl = p.ImageUrl
+    }));
+    var discountsJson = JsonSerializer.Serialize(Model.Discounts.Select(d => new
+    {
+        id = d.Id, name = d.Name, percent = d.Percentage,
+        start = d.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        end = d.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        productId = d.ProductId, categoryId = d.CategoryId,
+        target = d.Product != null ? d.Product.Name : (d.Category != null ? d.Category.Name : "")
+    }));
+    var todayIso = Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+@functions {
+    static string M(decimal v) => "$" + v.ToString("0.00", CultureInfo.InvariantCulture);
+    static string F(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+}
+
+<style>
+    .mwrap.gone { display: none !important; }
+    .mimg .noimg { height: 100%; min-height: 200px; display: flex; align-items: center; justify-content: center; background: #222; color: #555; font-size: 3rem; }
+    .promo-note { font-size: .75rem; font-weight: 600; color: #e8281a; }
+    .promo-note.upcoming { color: #2e86de; }
+    .mprice .old { opacity: .55; font-weight: 400; margin-right: 4px; }
+
+    /* modals */
+    .pm-ov { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 9999; justify-content: center; align-items: center; }
+    .pm-ov.show { display: flex; }
+    .pm-box { background: #1a1a1a; color: #fff; padding: 28px; border-radius: 8px; max-width: 640px; width: 92%; max-height: 92vh; overflow-y: auto; position: relative; }
+    .pm-box .form-label { font-size: .85rem; color: #ccc; }
+    .pm-x { position: absolute; top: 14px; right: 16px; background: none; border: none; color: #aaa; font-size: 1.2rem; cursor: pointer; }
+    .pm-h { font-size: 1.35rem; color: #fff; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 18px; }
+
+    /* promotion schedule box inside the promotion modal */
+    .sched { background: #121212; border: 1px solid #333; border-radius: 6px; padding: 10px 12px; font-size: .82rem; max-height: 170px; overflow-y: auto; }
+    .sched-t { color: #aaa; font-size: .78rem; margin-bottom: 6px; }
+    .sched-i { padding: 5px 8px; margin-bottom: 5px; border-left: 3px solid #555; background: #1e1e1e; border-radius: 3px; color: #ddd; }
+    .sched-i.warn { border-left-color: #ffc107; }
+    .sched-i.bad { border-left-color: #e8281a; background: #2a1514; }
+    .sched-ok { color: #4ade80; }
+
+    /* calendar */
+    #promos { background: #121212; padding: 70px 0; }
+    .cal-wrap { overflow-x: auto; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; min-width: 680px; }
+    .cal-h { text-align: center; color: #888; font-size: .78rem; font-weight: 600; padding: 4px 0; }
+    .cal-d { min-height: 92px; background: #1e1e1e; border: 1px solid #2f2f2f; border-radius: 6px; padding: 4px; cursor: pointer; }
+    .cal-d:hover { border-color: #666; }
+    .cal-d.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-d.today { border-color: #ffc107; }
+    .cal-n { display: block; color: #999; font-size: .72rem; margin-bottom: 2px; }
+    .cal-chip { display: block; margin-top: 2px; padding: 1px 5px; border-radius: 4px; color: #fff; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-more { display: block; color: #aaa; font-size: .66rem; margin-top: 2px; }
+</style>
+
+<!-- ============================================================
+     INVENTORY CATALOGUE (data comes from the shared database)
+     ============================================================ -->
+<section id="menu">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="stitle">Employee <span>Inventory</span></h2>
+            <div class="sline"></div>
+        </div>
+
+        @if (TempData["Success"] is string okMessage)
+        {
+            <div class="alert alert-success text-center">@okMessage</div>
+        }
+        @if (TempData["Error"] is string errorMessage)
+        {
+            <div class="alert alert-danger text-center">@errorMessage</div>
+        }
+
+        <!-- Filter buttons -->
+        <div class="text-center mb-4">
+            <button type="button" class="filtbtn active" data-f="all">All</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button type="button" class="filtbtn" data-f="@c.Id">@c.Name</button>
+            }
+            <button type="button" class="filtbtn" data-f="sale"><i class="fas fa-tags"></i> On Sale</button>
+            <div class="mt-3">
+                <button type="button" class="btn btn-success px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-plus-circle me-1"></i> Add New Item
+                </button>
+                <button type="button" class="btn btn-warning ms-md-2 px-3 py-2 fw-semibold shadow-sm" id="openDiscountBtn" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-percent me-1"></i> Add Promotion
+                </button>
+                <a href="#promos" class="btn btn-dark ms-md-2 px-3 py-2 fw-semibold shadow-sm" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-calendar-alt me-1"></i> Promotions Calendar
+                </a>
+            </div>
+        </div>
+
+        @if (!Model.Products.Any())
+        {
+            <p class="text-center text-muted">The inventory is empty. Click <strong>Add New Item</strong> to add your first product.</p>
+        }
+
+        <div class="row g-4" id="mgrid">
+            @foreach (var p in Model.Products)
+            {
+                var active = Model.ActiveDiscountFor(p);
+                var next = active == null ? Model.NextDiscountFor(p) : null;
+                <div class="col-sm-6 col-lg-4 mwrap" data-c="@p.CategoryId" data-sale="@(active != null ? 1 : 0)">
+                    <div class="mcard" data-id="@p.Id">
+                        <div class="mimg">
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
+                            {
+                                <img src="@p.ImageUrl" alt="@p.Name" />
+                            }
+                            else
+                            {
+                                <div class="noimg"><i class="fas fa-wine-bottle"></i></div>
+                            }
+                            @if (active != null)
+                            {
+                                <div class="mbdg hot"><i class="fas fa-tags"></i> @("-" + F(active.Percentage) + "%")</div>
+                            }
+                            else
+                            {
+                                <div class="mbdg"><i class="fas fa-boxes"></i> Bulk Stock</div>
+                            }
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@p.Category?.Name &bull; @p.Brand</div>
+                            <div class="mtit">@p.Name</div>
+                            <div class="mdesc"><strong>Bulk Cost:</strong> @M(p.BulkCost) / unit &bull; <strong>Stock:</strong> @p.Stock @p.Unit</div>
+                            <div class="mfoot">
+                                <div>
+                                    @if (active != null)
+                                    {
+                                        <div class="mprice"><s class="old">@M(p.RetailPrice)</s> @M(Model.PriceAfter(p, active))</div>
+                                        <div class="promo-note">@active.Name &middot; until @active.EndDate.ToString("d MMM", CultureInfo.InvariantCulture)</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="mprice">Retail: @M(p.RetailPrice)</div>
+                                        if (next != null)
+                                        {
+                                            <div class="promo-note upcoming">Next: @("-" + F(next.Percentage) + "%") from @next.StartDate.ToString("d MMM", CultureInfo.InvariantCulture)</div>
+                                        }
+                                    }
+                                </div>
+                                <button type="button" class="madd" title="Edit Item"><i class="fas fa-edit"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     PROMOTIONS CALENDAR + LIST
+     ============================================================ -->
+<section id="promos">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 class="stitle" style="color:#fff;">Promotions <span>Calendar</span></h2>
+            <div class="sline"></div>
+            <p class="text-muted" style="font-size:.9rem;">Click a day to start a promotion on that date, or click a coloured bar to edit it.</p>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-light btn-sm" id="calPrev"><i class="fas fa-chevron-left"></i></button>
+                <strong class="text-light px-2" id="calTitle" style="min-width:150px;text-align:center;"></strong>
+                <button type="button" class="btn btn-outline-light btn-sm" id="calNext"><i class="fas fa-chevron-right"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-sm ms-2" id="calToday">Today</button>
+            </div>
+            <button type="button" class="btn btn-warning fw-semibold" id="openDiscountBtn2"><i class="fas fa-percent me-1"></i> Add Promotion</button>
+        </div>
+
+        <div class="cal-wrap"><div class="cal" id="calGrid"></div></div>
+
+        <div class="table-responsive mt-4">
+            <table class="table table-dark table-sm align-middle mb-0">
+                <thead>
+                    <tr><th>Promotion</th><th>Applies to</th><th>Discount</th><th>Period</th><th>Status</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                @if (!Model.Discounts.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-3">No promotions scheduled yet.</td></tr>
+                }
+                @foreach (var d in Model.Discounts)
+                {
+                    var status = d.StatusOn(Model.Today);
+                    <tr>
+                        <td>@d.Name</td>
+                        <td>
+                            @if (d.Product != null)
+                            {
+                                <span class="badge bg-secondary">Product</span> @d.Product.Name
+                            }
+                            else
+                            {
+                                <span class="badge bg-info text-dark">Category</span> @d.Category?.Name
+                            }
+                        </td>
+                        <td>@("-" + F(d.Percentage) + "%")</td>
+                        <td>@d.StartDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture) &rarr; @d.EndDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                        <td><span class="badge @(status == "Active" ? "bg-success" : status == "Upcoming" ? "bg-warning text-dark" : "bg-secondary")">@status</span></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-light btn-edit-discount" data-id="@d.Id" title="Edit"><i class="fas fa-edit"></i></button>
+                            <form asp-action="DeleteDiscount" method="post" class="d-inline" onsubmit="return confirm('Delete this promotion?');">
+                                <input type="hidden" name="id" value="@d.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fas fa-trash-alt"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ADD / EDIT PRODUCT MODAL
+     ============================================================ -->
+<div class="pm-ov" id="productPop">
+    <div class="pm-box">
+        <button type="button" class="pm-x" data-close><i class="fas fa-times"></i></button>
+        <h3 class="pm-h" id="productTitle"></h3>
+
+        <form id="productForm" asp-action="CreateProduct" method="post" enctype="multipart/form-data"
+              data-create-url="@Url.Action("CreateProduct")" data-update-url="@Url.Action("UpdateProduct")">
+            <input type="hidden" name="Id" value="0" />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Product Name</label>
+                    <input type="text" name="Name" maxlength="120" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Imperial Stout" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Brand / Manufacturer</label>
+                    <input type="text" name="Brand" maxlength="80" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Brewery X" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Category</label>
+                    <select name="CategoryId" class="form-select bg-dark text-light border-secondary">
+                        <option value="0">-- Select category --</option>
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">...or create a new category</label>
+                    <input type="text" name="NewCategory" maxlength="40" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Vodka" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Bulk Cost ($)</label>
+                    <input type="number" name="BulkCost" min="0" step="0.01" class="form-control bg-dark text-light border-secondary" placeholder="12.00" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Retail Price ($)</label>
+                    <input type="number" name="RetailPrice" min="0.01" step="0.01" class="form-control bg-dark text-light border-secondary" placeholder="21.99" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Stock</label>
+                    <div class="input-group">
+                        <input type="number" name="Stock" min="0" step="1" value="0" class="form-control bg-dark text-light border-secondary" required />
+                        <input type="text" name="Unit" value="cases" list="unitList" maxlength="20" class="form-control bg-dark text-light border-secondary" style="max-width:90px;" />
+                    </div>
+                    <datalist id="unitList"><option value="cases"></option><option value="units"></option><option value="bottles"></option><option value="kegs"></option></datalist>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Volume / Pack</label>
+                    <input type="text" name="Volume" maxlength="40" class="form-control bg-dark text-light border-secondary" placeholder="e.g. 750ml" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Alcohol (ABV)</label>
+                    <input type="text" name="Abv" maxlength="20" class="form-control bg-dark text-light border-secondary" placeholder="e.g. 13.5% ABV" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Product Description</label>
+                    <textarea name="Description" maxlength="1000" rows="3" class="form-control bg-dark text-light border-secondary" placeholder="Flavor profile, notes, etc..."></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Tags (comma separated)</label>
+                    <input type="text" name="Tags" maxlength="200" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Dark, Heavy, Seasonal" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Image Path / URL</label>
+                    <input type="text" name="ImageUrl" maxlength="300" class="form-control bg-dark text-light border-secondary" placeholder="/img/menu/product.jpg" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">...or upload a photo (JPG, PNG, WEBP, max 3 MB)</label>
+                    <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control bg-dark text-light border-secondary" />
+                    <img id="pImgPrev" alt="" style="display:none;height:64px;margin-top:8px;border-radius:6px;" />
+                </div>
+                <div class="col-12 mt-2">
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Save Product</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Only shown when editing an existing product -->
+        <div id="productEditExtras" class="row g-2 mt-1" style="display:none;">
+            <div class="col-6">
+                <button type="button" id="pAddPromo" class="btn btn-warning w-100 btn-sm fw-semibold"><i class="fas fa-percent me-1"></i> Add promotion</button>
+            </div>
+            <div class="col-6">
+                <form id="deleteProductForm" asp-action="DeleteProduct" method="post"
+                      onsubmit="return confirm('Delete this product and all of its promotions? This cannot be undone.');">
+                    <input type="hidden" name="id" value="0" />
+                    <button type="submit" class="btn btn-outline-danger w-100 btn-sm fw-semibold"><i class="fas fa-trash-alt me-1"></i> Delete product</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     ADD / EDIT PROMOTION MODAL
+     ============================================================ -->
+<div class="pm-ov" id="discountPop">
+    <div class="pm-box">
+        <button type="button" class="pm-x" data-close><i class="fas fa-times"></i></button>
+        <h3 class="pm-h" id="discountTitle"></h3>
+
+        <form id="discountForm" asp-action="CreateDiscount" method="post"
+              data-create-url="@Url.Action("CreateDiscount")" data-update-url="@Url.Action("UpdateDiscount")">
+            <input type="hidden" name="Id" value="0" />
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label">Promotion name</label>
+                    <input type="text" name="Name" maxlength="80" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Black Friday" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Discount (%)</label>
+                    <input type="number" name="Percentage" min="1" max="90" step="0.5" value="10" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Apply to</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="TargetType" id="ttProduct" value="product" checked />
+                        <label class="btn btn-outline-light" for="ttProduct"><i class="fas fa-wine-bottle me-1"></i> One product</label>
+                        <input type="radio" class="btn-check" name="TargetType" id="ttCategory" value="category" />
+                        <label class="btn btn-outline-light" for="ttCategory"><i class="fas fa-layer-group me-1"></i> Whole category</label>
+                    </div>
+                </div>
+                <div class="col-12" id="dProductWrap">
+                    <select name="ProductId" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.Id">@p.Name (@p.Category?.Name)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12" id="dCategoryWrap" style="display:none;">
+                    <select name="CategoryId" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Starts on</label>
+                    <input type="date" name="StartDate" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Ends on</label>
+                    <input type="date" name="EndDate" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-12">
+                    <div class="sched" id="discSchedule"></div>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-warning w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Save Promotion</button>
+                </div>
+            </div>
+        </form>
+
+        <form id="deleteDiscountForm" asp-action="DeleteDiscount" method="post" class="mt-2" style="display:none;"
+              onsubmit="return confirm('Delete this promotion?');">
+            <input type="hidden" name="id" value="0" />
+            <button type="submit" class="btn btn-outline-danger w-100 btn-sm fw-semibold"><i class="fas fa-trash-alt me-1"></i> Delete promotion</button>
+        </form>
+    </div>
+</div>
+
+<!-- Back to top -->
+<button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-chevron-up"></i></button>
+
+@section Scripts {
+    <script>
+        window.PROVIDER = {
+            today: "@todayIso",
+            products: @Html.Raw(productsJson),
+            discounts: @Html.Raw(discountsJson)
+        };
+    </script>
+    <script src="~/js/mainEmployee.js" asp-append-version="true"></script>
+}

@@ -200,6 +200,10 @@ namespace Alkobaronas.Controllers
             {
                 TempData["EmailMessage"] = $"Verification email sent to {user.ElPastas}. Check your inbox.";
             }
+            else if (normalizedUser == "employee")
+            {
+                return RedirectToAction("Index", "Employee");
+            }
             else
             {
                 // Demo fallback: mail service is down, show the link on the page instead

@@ -31,6 +31,8 @@
     <form asp-action="Login" method="post">
 
         <div class="mb-3">
+            <label for="username" class="flbl">Username</label>
+            <input type="text" class="fctrl" id="username" name="username" placeholder="user, employee, admin, or provider" required autocomplete="username" />
             <label for="email" class="flbl">Email Address</label>
             <input type="email" class="fctrl" id="email" name="email" placeholder="name@example.com" required autocomplete="email" />
         </div>
@@ -42,6 +44,14 @@
 
         <div class="d-grid mb-3">
             <button type="submit" class="btn-red justify-content-center py-3">Sign In</button>
+        </div>
+
+        <!-- Prototype Hint Box -->
+        <div class="p-3 mb-3 rounded" style="background: var(--light); border: 1px dashed #ddd; font-size: 0.78rem; color: #666;">
+            <strong>Prototype Hint:</strong><br />
+            • Type <code>user</code> to link to Home.<br />
+            • Type <code>employee</code> for the employee page, <code>provider</code> for the provider page.<br />
+            • Type <code>admin</code> for a placeholder.
         </div>
 
         <!-- Footer Links -->

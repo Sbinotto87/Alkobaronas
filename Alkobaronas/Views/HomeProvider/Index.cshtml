@@ -1,3 +1,5 @@
+﻿@model Alkobaronas.Models.ProviderIndexViewModel
+@using System.Globalization
 ﻿@model Alkobaronas.Models.ProviderHomeViewModel
 @{
     Layout = "_LayoutProvider";
@@ -24,6 +26,11 @@
 
         <div class="text-center mb-4" data-aos="fade-up">
             <button class="filtbtn active" data-f="all">All</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button class="filtbtn" data-f="@c.Name.ToLowerInvariant()">@c.Name</button>
+            }
+            <button class="btn btn-success ms-md-3 px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius: 6px; font-size: 0.9rem;">
             @foreach (var cat in Model.Categories)
             {
                 <button class="filtbtn" data-f="@cat.Slug">@cat.Pavadinimas</button>
@@ -37,6 +44,44 @@
         </div>
 
         <div class="row g-4" id="mgrid">
+            @if (!Model.Products.Any())
+            {
+                <p class="text-center text-muted">No products yet. Products added by the employee will appear here.</p>
+            }
+            @foreach (var p in Model.Products)
+            {
+                <div class="col-sm-6 col-lg-4 mwrap" data-c="@((p.Category?.Name ?? "").ToLowerInvariant())" data-aos="fade-up">
+                    <div class="mcard"
+                         data-img="@p.ImageUrl"
+                         data-brand="@p.Brand"
+                         data-title="@p.Name"
+                         data-cat="@p.Category?.Name"
+                         data-bulkcost="@("$" + p.BulkCost.ToString("0.00", CultureInfo.InvariantCulture))"
+                         data-price="@("$" + p.RetailPrice.ToString("0.00", CultureInfo.InvariantCulture))"
+                         data-stock="@(p.Stock + " " + p.Unit + " left")"
+                         data-cal="@p.Abv" data-time="@p.Volume"
+                         data-desc="@p.Description"
+                         data-tags="@p.Tags">
+                        <div class="mimg">
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
+                            {
+                                <img src="@p.ImageUrl" alt="@p.Name" />
+                            }
+                            else
+                            {
+                                <div style="height:100%;min-height:200px;display:flex;align-items:center;justify-content:center;background:#222;color:#555;font-size:3rem;"><i class="fas fa-wine-bottle"></i></div>
+                            }
+                            <div class="mbdg hot"><i class="fas fa-boxes"></i> Bulk Stock</div>
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@p.Category?.Name &bull; @p.Brand</div>
+                            <div class="mtit">@p.Name</div>
+                            <div class="mdesc"><strong>Bulk Cost:</strong> @("$" + p.BulkCost.ToString("0.00", CultureInfo.InvariantCulture)) / unit</div>
+                            <div class="mfoot">
+                                <div>
+                                    <div class="mprice">Retail: @("$" + p.RetailPrice.ToString("0.00", CultureInfo.InvariantCulture))</div>
+                                </div>
+                                <button class="madd" title="Modify Item"><i class="fas fa-edit"></i></button>
             @foreach (var item in Model.Products)
             {
                 var catSlug = item.Kategorija.ToLowerInvariant();

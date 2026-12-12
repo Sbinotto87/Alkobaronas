@@ -29,7 +29,7 @@
          ============================================================ -->
     <nav class="navbar navbar-expand-lg" id="nav">
         <div class="container">
-            <a class="navbar-brand" href="#">
+            <a class="navbar-brand" href="@Url.Action("Index", "HomeProvider")">
                 <div class="blogo">
                     <div class="bico">
                         <img src="~/img/banner-img.jpg" alt="Burger" />
@@ -40,6 +40,20 @@
                     </div>
                 </div>
             </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
+                <i class="fas fa-bars" style="color:var(--primary);font-size:1.35rem;"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navmenu">
+                <ul class="navbar-nav mx-auto">
+                    <li class="nav-item"><a class="nav-link active" href="@Url.Action("Index", "HomeProvider")">Home</a></li>
+                </ul>
+                <div class="d-flex align-items-center gap-2">
+                    <!-- Account Management Button -->
+                    <a href="@Url.Action("Manage", "Account")" class="btn btn-outline-light btn-sm px-3 py-2" style="border-color: #444; border-radius: 20px;" title="Account Management">
+                        <i class="fas fa-user-circle text-warning me-1"></i> Account
+                    </a>
+                </div>
+            </div>
         </div>
     </nav>
     <div class=".mfp-container">
