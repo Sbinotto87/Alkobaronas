@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Alkobaronas.Data;
+using Alkobaronas.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -19,8 +20,13 @@ namespace Alkobaronas.Controllers
 
         private static readonly PasswordHasher<object> Hasher = new();
         private readonly AccountModel _users;
+        private readonly MailClient _mail;
 
-        public AccountController(AccountModel users) => _users = users;
+        public AccountController(AccountModel users, MailClient mail)
+        {
+            _users = users;
+            _mail = mail;
+        }
 
         private bool TryGetUserId(out uint id) =>
             uint.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id);
@@ -184,9 +190,22 @@ namespace Alkobaronas.Controllers
 
             var link = Url.Action("ConfirmEmail", "Account", new { token }, Request.Scheme)!;
 
-            // TODO: send `link` by e-mail (SMTP / SendGrid / ...). Until then it is shown on the page.
-            TempData["EmailMessage"] = "Verification link created (valid for 1 day). Email sending is not set up yet, so use this link:";
-            TempData["VerifyLink"] = link;
+            var sent = await _mail.SendAsync(
+                to: user.ElPastas,
+                subject: "Verify your Alkobaronas account",
+                message: $"Hi {user.Vardas}, please confirm your email address. The link is valid for 1 day.",
+                link: link);
+
+            if (sent)
+            {
+                TempData["EmailMessage"] = $"Verification email sent to {user.ElPastas}. Check your inbox.";
+            }
+            else
+            {
+                // Demo fallback: mail service is down, show the link on the page instead
+                TempData["EmailMessage"] = "Could not send the email (is the mail service running?). Use this link instead:";
+                TempData["VerifyLink"] = link;
+            }
             return RedirectToAction("Manage");
         }
 
