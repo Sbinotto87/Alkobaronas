@@ -227,6 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var openRecurringBtn = document.getElementById('openRecurringBtn');
     var recurringClose = document.getElementById('recurringClose');
     var recurringOrderForm = document.getElementById('recurringOrderForm');
+    var isSchedulingRecurring = false;
 
     if (openRecurringBtn && recurringPop) {
         openRecurringBtn.addEventListener('click', function () {
@@ -259,6 +260,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (recurringOrderForm) {
         recurringOrderForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+            if (isSchedulingRecurring) return;
 
             var months = Math.max(1, Math.trunc(toNum(document.getElementById('recMonthsInput').value, 1)));
             var selectedItems = [];
@@ -280,25 +282,34 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            var res = await fetch('/HomeProvider/ScheduleRecurring', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    everyMonths: months,
-                    items: selectedItems
-                })
-            });
+            isSchedulingRecurring = true;
+            var submitBtn = document.getElementById('acceptRecurringBtn');
+            if (submitBtn) submitBtn.disabled = true;
 
-            if (res.ok) {
-                var submitBtn = document.getElementById('acceptRecurringBtn');
-                if (submitBtn) {
-                    submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Recurring Order Scheduled!';
-                    submitBtn.style.background = '#28a745';
-                    submitBtn.style.borderColor = '#28a745';
+            try {
+                var res = await fetch('/HomeProvider/ScheduleRecurring', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        everyMonths: months,
+                        items: selectedItems
+                    })
+                });
+
+                if (res.ok) {
+                    if (submitBtn) {
+                        submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Recurring Order Scheduled!';
+                        submitBtn.style.background = '#28a745';
+                        submitBtn.style.borderColor = '#28a745';
+                    }
+                    setTimeout(function () {
+                        location.reload();
+                    }, 700);
+                    return;
                 }
-                setTimeout(function () {
-                    location.reload();
-                }, 700);
+            } finally {
+                isSchedulingRecurring = false;
+                if (submitBtn) submitBtn.disabled = false;
             }
         });
     }
@@ -310,6 +321,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var openAddProductBtn = document.getElementById('openAddProductBtn');
     var addProductClose = document.getElementById('addProductClose');
     var addProductForm = document.getElementById('addProductForm');
+    var isAddingProduct = false;
 
     if (openAddProductBtn && addProductPop) {
         openAddProductBtn.addEventListener('click', function () {
@@ -342,32 +354,42 @@ document.addEventListener('DOMContentLoaded', function () {
     if (addProductForm) {
         addProductForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+            if (isAddingProduct) return;
 
-            var payload = {
-                pavadinimas: document.getElementById('newPavadinimas').value,
-                kategorijaId: Number(document.getElementById('newKategorijaId').value),
-                kaina: toNum(document.getElementById('newKaina').value, 0),
-                didmenineKaina: toNum(document.getElementById('newDidmenineKaina').value, 0),
-                turis: toNum(document.getElementById('newTuris').value, 0.75),
-                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('newLikutis').value, 0))),
-                aprasymas: document.getElementById('newAprasymas').value
-            };
+            isAddingProduct = true;
+            var submitBtn = addProductForm.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
 
-            var res = await fetch('/HomeProvider/AddProduct', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            try {
+                var payload = {
+                    pavadinimas: document.getElementById('newPavadinimas').value,
+                    kategorijaId: Number(document.getElementById('newKategorijaId').value),
+                    kaina: toNum(document.getElementById('newKaina').value, 0),
+                    didmenineKaina: toNum(document.getElementById('newDidmenineKaina').value, 0),
+                    turis: toNum(document.getElementById('newTuris').value, 0.75),
+                    likutis: Math.max(0, Math.trunc(toNum(document.getElementById('newLikutis').value, 0))),
+                    aprasymas: document.getElementById('newAprasymas').value
+                };
 
-            if (res.ok) {
-                var submitBtn = addProductForm.querySelector('button[type="submit"]');
-                if (submitBtn) {
-                    submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Item Added Successfully!';
-                    submitBtn.style.background = '#28a745';
+                var res = await fetch('/HomeProvider/AddProduct', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    if (submitBtn) {
+                        submitBtn.innerHTML = '<i class="fas fa-check me-2"></i> Item Added Successfully!';
+                        submitBtn.style.background = '#28a745';
+                    }
+                    setTimeout(function () {
+                        location.reload();
+                    }, 700);
+                    return;
                 }
-                setTimeout(function () {
-                    location.reload();
-                }, 700);
+            } finally {
+                isAddingProduct = false;
+                if (submitBtn) submitBtn.disabled = false;
             }
         });
     }

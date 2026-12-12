@@ -43,7 +43,6 @@
                 <div class="col-sm-6 col-lg-4 mwrap" data-c="@catSlug" data-aos="fade-up">
                     <div class="mcard"
                          data-id="@item.Id"
-                         data-img="~/img/menu/default.jpg"
                          data-title="@item.Pavadinimas"
                          data-cat="@item.Kategorija"
                          data-price="@item.Kaina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
@@ -52,7 +51,6 @@
                          data-vol="@item.Turis"
                          data-desc="@item.Aprasymas">
                         <div class="mimg">
-                            <img src="~/img/menu/default.jpg" alt="@item.Pavadinimas" />
                             <div class="mbdg hot"><i class="fas fa-boxes"></i> Stock: @item.Likutis</div>
                         </div>
                         <div class="mbody">
@@ -78,16 +76,21 @@
 <div id="menuPop">
     <div class="mpbox">
         <button type="button" class="mpclose" id="mpClose"><i class="fas fa-times"></i></button>
-        <div class="mpimg"><img id="mpImg" src="" alt="" /></div>
+        <div class="mpimg"></div>
         <div class="mpbody">
             <div id="mpCat"></div>
             <div id="mpTitle"></div>
             <div id="mpDesc"></div>
             <div id="mpPrice"></div>
-            <div id="mpStockLeft" style="font-size:.9rem; color:#f39c12; margin: 8px 0; font-weight:600;"></div>
-
-            <div class="mpqty-edit" style="display:flex; align-items:center; gap:10px; margin: 8px 0;">
-                <span id="mpQnum" style="font-weight:600;">0</span>
+            <div class="mpqty-edit" style="display:flex; align-items:center; gap:10px; margin: 12px 0;">
+                <span style="font-size:.85rem; color:#ccc;">Stock Amount:</span>
+                <button type="button" id="mpMinus" class="btn btn-sm btn-secondary" title="Decrease stock" style="flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; opacity: 1; visibility: visible;">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <span id="mpQnum" style="font-weight:600; min-width:30px; text-align:center; font-size:1.05rem;">0</span>
+                <button type="button" id="mpPlus" class="btn btn-sm btn-secondary" title="Increase stock" style="flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; opacity: 1; visibility: visible;">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
             </div>
 
             <div class="mpbulk-edit" style="margin: 12px 0;">
@@ -187,6 +190,31 @@
     </div>
 </div>
 
+<!-- DUE RECURRING ORDERS MODAL -->
+<div id="dueRecurringPop" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
+    <div class="mpbox" style="background:#1a1a1a; color:#fff; padding:30px; border-radius:8px; max-width:650px; width:90%; max-height:90vh; overflow-y:auto; position:relative;">
+        <button type="button" class="mpclose" id="dueRecurringClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:#aaa; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
+        <h3 class="mb-3" style="font-size:1.4rem; color:#fff; border-bottom:1px solid #333; padding-bottom:10px;"><i class="fas fa-bell text-warning me-2"></i> Due Recurring Orders</h3>
+
+        <div class="mb-3">
+            <label class="form-label" style="font-size:0.85rem; color:#ccc;">Due Orders Ready for Confirmation</label>
+            <div class="border border-secondary rounded p-3 bg-dark" style="max-height: 280px; overflow-y: auto;">
+                <table class="table table-dark table-striped table-hover align-middle mb-0" style="font-size:0.9rem;">
+                    <thead>
+                        <tr class="border-secondary">
+                            <th>Order ID</th>
+                            <th>Delivery Date</th>
+                            <th>Items</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dueRecurringTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 <button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-chevron-up"></i></button>
 
 @section Scripts {
@@ -223,7 +251,6 @@
                 const rawStock = card.dataset.stock;
 
                 activeRetailPrice = toNum(rawPrice, 0);
-                const priceText = activeRetailPrice.toFixed(2);
                 const bulkText = (rawBulk && rawBulk.toLowerCase() !== 'null' && rawBulk.toLowerCase() !== 'nan')
                     ? toNum(rawBulk, 0).toFixed(2)
                     : '0.00';
@@ -235,7 +262,8 @@
                 document.getElementById('mpPrice').textContent = `Current Bulk Cost: €${bulkText}`;
                 document.getElementById('mpBulkPriceInput').value = bulkText;
                 document.getElementById('mpQnum').textContent = stockText;
-                document.getElementById('mpStockLeft').textContent = `Current stock: ${stockText} pcs`;
+                const stockLeftEl = document.getElementById('mpStockLeft');
+                if (stockLeftEl) stockLeftEl.textContent = `Current stock: ${stockText} pcs`;
                 document.getElementById('menuPop').style.display = 'flex';
             });
         });
@@ -282,46 +310,113 @@
             }
         });
 
-        document.getElementById('addProductForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const payload = {
-                pavadinimas: document.getElementById('newPavadinimas').value,
-                kategorijaId: Number(document.getElementById('newKategorijaId').value),
-                kaina: toNum(document.getElementById('newKaina').value, 0),
-                didmenineKaina: toNum(document.getElementById('newDidmenineKaina').value, 0),
-                turis: toNum(document.getElementById('newTuris').value, 0.75),
-                likutis: Math.max(0, Math.trunc(toNum(document.getElementById('newLikutis').value, 0))),
-                aprasymas: document.getElementById('newAprasymas').value
-            };
-            const res = await fetch('/HomeProvider/AddProduct', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            if (res.ok) location.reload();
+        const dueRecurringPop = document.getElementById('dueRecurringPop');
+        const dueRecurringTableBody = document.getElementById('dueRecurringTableBody');
+
+        document.getElementById('dueRecurringClose')?.addEventListener('click', () => {
+            dueRecurringPop.style.display = 'none';
         });
 
-        document.getElementById('recurringOrderForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const rows = [...document.querySelectorAll('#recurringOrderForm .d-flex.align-items-center.justify-content-between')];
-            const items = [];
-            rows.forEach(r => {
-                const chk = r.querySelector('.rec-item-check');
-                const qty = r.querySelector('.rec-qty');
-                if (chk && chk.checked) {
-                    items.push({ prekeId: Number(chk.dataset.id), kiekis: Math.max(1, Math.trunc(toNum(qty.value, 1))) });
+        function renderDueRecurringOrders(orders) {
+    dueRecurringTableBody.innerHTML = '';
+
+    orders.forEach(order => {
+        const orderId = order.id ?? order.Id;
+        const deliveryRaw = order.pristatymoData ?? order.PristatymoData ?? order.pristatymo_data
+            ?? order.peristatymoData ?? order.PeristatymoData ?? order.peristatymo_data;
+
+        let deliveryFormatted = 'Due now';
+        if (deliveryRaw) {
+            const match = String(deliveryRaw).match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match) {
+                const [y, m, d] = match[1].split('-').map(Number);
+                deliveryFormatted = new Date(y, m - 1, d).toLocaleDateString();
+            } else {
+                const parsed = new Date(deliveryRaw);
+                if (!Number.isNaN(parsed.getTime())) {
+                    deliveryFormatted = parsed.toLocaleDateString();
                 }
-            });
-            const payload = {
-                everyMonths: Math.max(1, Math.trunc(toNum(document.getElementById('recMonthsInput').value, 1))),
-                items
-            };
-            const res = await fetch('/HomeProvider/ScheduleRecurring', {
+            }
+        }
+
+        const rawItems = order.items ?? order.Items ?? [];
+        const itemsHtml = rawItems.length
+            ? `<ul class="list-unstyled mb-0">${rawItems.map(i => {
+                const name = i.pavadinimas ?? i.Pavadinimas ?? `Item #${i.prekeId ?? i.PrekeId}`;
+                const qty = i.kiekis ?? i.Kiekis ?? 0;
+                return `<li><strong>${name}</strong> &times; ${qty} pcs</li>`;
+            }).join('')}</ul>`
+            : `<span class="text-muted">Order #${orderId}</span>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>#${orderId}</td>
+            <td>${deliveryFormatted}</td>
+            <td>${itemsHtml}</td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-success fw-semibold confirm-rec-btn" data-id="${orderId}">
+                    <i class="fas fa-check me-1"></i> Confirm
+                </button>
+            </td>
+        `;
+        dueRecurringTableBody.appendChild(tr);
+    });
+
+    dueRecurringTableBody.querySelectorAll('.confirm-rec-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = Number(btn.dataset.id);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            const res = await fetch('/HomeProvider/ConfirmRecurringOrder', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify({ id })
             });
-            if (res.ok) location.reload();
+
+            if (res.ok) {
+                location.reload();
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirm';
+                const err = await res.json().catch(() => ({}));
+                alert(err.message || 'Failed to confirm recurring order.');
+            }
         });
+    });
+
+    dueRecurringPop.style.display = 'flex';
+}
+
+        async function checkDueRecurringOrders() {
+            try {
+                const res = await fetch('/HomeProvider/GetDueRecurringOrders', {
+                    cache: 'no-store'
+                });
+                if (!res.ok) {
+                    console.error('GetDueRecurringOrders failed:', res.status, await res.text());
+                    return;
+                }
+
+                const orders = await res.json();
+                const now = new Date();
+
+                const dueOrders = (Array.isArray(orders) ? orders : []).filter(o => {
+                    const rawDate = o.pristatymoData ?? o.PristatymoData ?? o.pristatymo_data
+                        ?? o.peristatymoData ?? o.PeristatymoData ?? o.peristatymo_data;
+                    if (!rawDate) return false;
+                    const parsed = new Date(rawDate);
+                    return !Number.isNaN(parsed.getTime()) && parsed <= now;
+                });
+
+                if (dueOrders.length > 0) {
+                    renderDueRecurringOrders(dueOrders);
+                }
+            } catch (err) {
+                console.error('Error checking due recurring orders:', err);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', checkDueRecurringOrders);
     </script>
 }
