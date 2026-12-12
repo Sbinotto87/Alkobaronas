@@ -1,6 +1,7 @@
 using Alkobaronas.Models;
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
+using System.Security.Claims;
 
 namespace Alkobaronas.Controllers
 {
@@ -388,7 +389,10 @@ namespace Alkobaronas.Controllers
                 await updCmd.ExecuteNonQueryAsync();
             }
 
-            // 2. Fetch orders due today (pristatymo_data <= CURRENT_DATE)
+            if (!uint.TryParse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier), out uint currentUserId))
+                return Unauthorized();
+
+            // 2. Fetch orders due today (pristatymo_data <= CURRENT_DATE) for the connected user
             const string sql = @"
         SELECT p.id AS papildymas_id,
                p.data AS uzsakymo_data,
@@ -400,12 +404,14 @@ namespace Alkobaronas.Controllers
         FROM papildymas p
         LEFT JOIN papildymo_preke pp ON pp.papildymas_id = p.id
         LEFT JOIN preke pr ON pr.id = pp.preke_id
-        WHERE p.pristatymo_data <= CURRENT_DATE
+        WHERE p.tiekejas_id = @tiekejasId
+          AND p.pristatymo_data <= CURRENT_DATE
         ORDER BY p.pristatymo_data ASC, p.id ASC;";
 
             var ordersById = new Dictionary<uint, DueRecurringOrderDto>();
 
             await using var cmd = new MySqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@tiekejasId", currentUserId);
             await using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
