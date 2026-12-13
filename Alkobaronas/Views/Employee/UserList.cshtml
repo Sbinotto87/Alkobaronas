@@ -1,0 +1,139 @@
+@model List<Alkobaronas.Models.BuyerItem>
+@using System.Globalization
+@{
+    Layout = "_LayoutEmployee";
+    ViewData["Title"] = "User List";
+
+    var dbError = ViewBag.DbError as string;
+    var allOrders = Model.SelectMany(c => c.Uzsakymai).ToList();
+    var totalItems = Model.Sum(c => c.ItemCount);
+    var totalRevenue = allOrders.Sum(o => o.BendraSuma);
+}
+@functions {
+    static string E(decimal v) => "€" + v.ToString("0.00", CultureInfo.InvariantCulture);
+    static string D(DateTime d) => d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+}
+
+<style>
+    #users { padding: 70px 0; }
+    .ul-stat { background: #1a1a1a; border: 1px solid #2f2f2f; border-radius: 8px; padding: 16px; text-align: center; }
+    .ul-stat b { display: block; font-size: 1.6rem; color: #fff; }
+    .ul-stat span { color: #999; font-size: .8rem; }
+    .ul-card { background: #1a1a1a; border: 1px solid #2f2f2f; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .ul-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 18px; cursor: pointer; color: #fff; }
+    .ul-head:hover { background: #202020; }
+    .ul-name { font-weight: 700; font-size: 1.05rem; flex: 1 1 220px; }
+    .ul-name small { display: block; color: #999; font-weight: 400; font-size: .78rem; }
+    .ul-meta { color: #bbb; font-size: .85rem; text-align: right; }
+    .ul-meta strong { color: #fff; }
+    .ul-chev { color: #888; transition: transform .2s; }
+    .ul-card.open .ul-chev { transform: rotate(180deg); }
+    .ul-body { display: none; border-top: 1px solid #2f2f2f; padding: 14px 18px; background: #151515; }
+    .ul-card.open .ul-body { display: block; }
+    .ul-order { margin-bottom: 16px; }
+    .ul-order-h { color: #ffc107; font-size: .82rem; margin-bottom: 4px; }
+    .ul-order-h small { color: #999; }
+</style>
+
+<section id="users">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 class="stitle">User <span>List</span></h2>
+            <div class="sline"></div>
+            <p class="text-muted" style="font-size:.9rem;">Everyone who has placed an order, with the products they bought. Click a person to see the details.</p>
+        </div>
+
+        @if (dbError != null)
+        {
+            <div class="alert alert-danger">
+                <strong>Could not read the database.</strong><br /><small>@dbError</small>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3"><div class="ul-stat"><b>@Model.Count</b><span>Buyers</span></div></div>
+                <div class="col-6 col-md-3"><div class="ul-stat"><b>@allOrders.Count</b><span>Orders</span></div></div>
+                <div class="col-6 col-md-3"><div class="ul-stat"><b>@totalItems</b><span>Items bought</span></div></div>
+                <div class="col-6 col-md-3"><div class="ul-stat"><b>@E(totalRevenue)</b><span>Total spent</span></div></div>
+            </div>
+
+            <input type="text" id="ulSearch" class="form-control bg-dark text-light border-secondary mb-3"
+                   placeholder="Search by name, email, phone, city or product..." autocomplete="off" />
+
+            @if (!Model.Any())
+            {
+                <p class="text-center text-muted py-4">Nobody has placed an order yet.</p>
+            }
+
+            <div id="ulList">
+            @foreach (var c in Model)
+            {
+                var products = string.Join(" ", c.Uzsakymai.SelectMany(o => o.Eilutes).Select(l => l.Pavadinimas));
+                var searchText = (c.FullName + " " + c.ElPastas + " " + c.Telefonas + " " + c.Miestas + " " + products).ToLowerInvariant();
+                <div class="ul-card" data-search="@searchText">
+                    <div class="ul-head">
+                        <div class="ul-name">@c.FullName<small>@c.ElPastas@(string.IsNullOrEmpty(c.Telefonas) ? "" : " · " + c.Telefonas) &middot; @c.Miestas</small></div>
+                        <div class="ul-meta"><strong>@c.Uzsakymai.Count</strong> orders &middot; <strong>@c.ItemCount</strong> items</div>
+                        <div class="ul-meta"><strong>@E(c.TotalSpent)</strong>
+                            @if (c.LastPurchase is DateTime last)
+                            {
+                                <br /><small>last: @D(last)</small>
+                            }
+                        </div>
+                        <i class="fas fa-chevron-down ul-chev"></i>
+                    </div>
+                    <div class="ul-body">
+                        @foreach (var o in c.Uzsakymai)
+                        {
+                            <div class="ul-order">
+                                <div class="ul-order-h"><i class="fas fa-receipt me-1"></i> Order #@o.Id &middot; @D(o.Data)
+                                    <span class="badge bg-secondary ms-1">@o.Busena</span>
+                                    <small class="ms-1">@o.ApmokejimoBudas &middot; @o.Adresas</small></div>
+                                <table class="table table-dark table-sm align-middle mb-0">
+                                    <thead><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Total</th></tr></thead>
+                                    <tbody>
+                                    @foreach (var l in o.Eilutes)
+                                    {
+                                        <tr>
+                                            <td>@l.Pavadinimas</td>
+                                            <td class="text-end">@l.Kiekis</td>
+                                            <td class="text-end">@E(l.VienetoKaina)</td>
+                                            <td class="text-end">@E(l.Suma)</td>
+                                        </tr>
+                                    }
+                                        <tr><td colspan="3" class="text-end"><strong>Order total</strong></td><td class="text-end"><strong>@E(o.BendraSuma)</strong></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            </div>
+            <p id="ulNone" class="text-center text-muted py-3" style="display:none;">No buyers match your search.</p>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            var list = document.getElementById('ulList');
+            if (!list) return;
+            list.addEventListener('click', function (e) {
+                var head = e.target.closest('.ul-head');
+                if (head) head.parentElement.classList.toggle('open');
+            });
+            document.getElementById('ulSearch').addEventListener('input', function () {
+                var q = this.value.trim().toLowerCase(), shown = 0;
+                list.querySelectorAll('.ul-card').forEach(function (c) {
+                    var ok = !q || c.getAttribute('data-search').indexOf(q) !== -1;
+                    c.style.display = ok ? '' : 'none';
+                    if (ok) shown++;
+                });
+                document.getElementById('ulNone').style.display = shown ? 'none' : '';
+            });
+        })();
+    </script>
+}

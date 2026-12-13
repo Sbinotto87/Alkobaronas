@@ -1,0 +1,399 @@
+@model Alkobaronas.Models.EmployeeHomeViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    Layout = "_LayoutEmployee";
+    ViewData["Title"] = "Employee Home Page";
+
+    var inv = CultureInfo.InvariantCulture;
+
+    // Data handed to mainEmployee.js (System.Text.Json escapes < > & so it is safe inside <script>)
+    var productsJson = JsonSerializer.Serialize(Model.Products.Select(p => new
+    {
+        id = p.Id, name = p.Pavadinimas, categoryId = p.KategorijaId, category = p.Kategorija,
+        price = p.Kaina, bulk = p.DidmenineKaina, volume = p.Turis,
+        stock = p.Likutis, minStock = p.MinimalusLikutis, desc = p.Aprasymas ?? ""
+    }));
+    var discountsJson = JsonSerializer.Serialize(Model.Discounts.Select(d => new
+    {
+        id = d.Id, percent = d.Procentas, active = d.Aktyvi,
+        start = d.PradziosData.ToString("yyyy-MM-dd", inv),
+        end = d.PabaigosData.ToString("yyyy-MM-dd", inv),
+        productId = d.PrekeId, categoryId = d.KategorijaId, target = d.Taikoma
+    }));
+    var urlsJson = JsonSerializer.Serialize(new
+    {
+        saveProduct = Url.Action("SaveProduct", "Employee"),
+        deleteProduct = Url.Action("DeleteProduct", "Employee"),
+        saveDiscount = Url.Action("SaveDiscount", "Employee"),
+        deleteDiscount = Url.Action("DeleteDiscount", "Employee")
+    });
+    var todayIso = Model.Today.ToString("yyyy-MM-dd", inv);
+}
+@functions {
+    static string E(decimal v) => "€" + v.ToString("0.00", CultureInfo.InvariantCulture);
+    static string F(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+}
+
+<style>
+    .mwrap.gone { display: none !important; }
+    .combo { position: relative; }
+    .combo-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 2px 0 0; padding: 0; list-style: none;
+                  max-height: 220px; overflow-y: auto; background: #111; border: 1px solid #555; border-radius: 6px; display: none; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+    .combo.open .combo-list { display: block; }
+    .combo-list li { padding: 8px 12px; cursor: pointer; font-size: .9rem; color: #ddd; }
+    .combo-list li.active, .combo-list li:hover { background: #2a2a2a; color: #fff; }
+    .combo-list li.empty { color: #888; cursor: default; }
+    #toasts { position: fixed; top: 84px; right: 18px; z-index: 10050; display: flex; flex-direction: column; gap: 10px; }
+    .toast-m { background: #1f7a3d; color: #fff; padding: 12px 18px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.45);
+               font-size: .92rem; max-width: 360px; opacity: 0; transform: translateX(30px); transition: opacity .3s, transform .3s; }
+    .toast-m.in { opacity: 1; transform: none; }
+    .toast-m i { margin-right: 8px; }
+    .mimg .noimg { height: 100%; display: flex; align-items: center; justify-content: center; background: #222; color: #555; font-size: 3rem; }
+    .promo-note { font-size: .75rem; font-weight: 600; color: #e8281a; }
+    .promo-note.upcoming { color: #2e86de; }
+    .mprice .old { opacity: .55; font-weight: 400; margin-right: 4px; }
+
+    /* modals */
+    .pm-ov { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 9999; justify-content: center; align-items: center; }
+    .pm-ov.show { display: flex; }
+    .pm-box { background: #1a1a1a; color: #fff; padding: 28px; border-radius: 8px; max-width: 640px; width: 92%; max-height: 92vh; overflow-y: auto; position: relative; }
+    .pm-box .form-label { font-size: .85rem; color: #ccc; }
+    .pm-x { position: absolute; top: 14px; right: 16px; background: none; border: none; color: #aaa; font-size: 1.2rem; cursor: pointer; }
+    .pm-h { font-size: 1.35rem; color: #fff; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 18px; }
+
+    /* schedule overview inside the promotion modal */
+    .sched { background: #121212; border: 1px solid #333; border-radius: 6px; padding: 10px 12px; font-size: .82rem; max-height: 170px; overflow-y: auto; }
+    .sched-t { color: #aaa; font-size: .78rem; margin-bottom: 6px; }
+    .sched-i { padding: 5px 8px; margin-bottom: 5px; border-left: 3px solid #555; background: #1e1e1e; border-radius: 3px; color: #ddd; }
+    .sched-i.warn { border-left-color: #ffc107; }
+    .sched-i.bad { border-left-color: #e8281a; background: #2a1514; }
+    .sched-ok { color: #4ade80; }
+
+    /* calendar */
+    #promos { background: #121212; padding: 70px 0; }
+    .cal-wrap { overflow-x: auto; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; min-width: 680px; }
+    .cal-h { text-align: center; color: #888; font-size: .78rem; font-weight: 600; padding: 4px 0; }
+    .cal-d { min-height: 92px; background: #1e1e1e; border: 1px solid #2f2f2f; border-radius: 6px; padding: 4px; cursor: pointer; }
+    .cal-d:hover { border-color: #666; }
+    .cal-d.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-d.today { border-color: #ffc107; }
+    .cal-n { display: block; color: #999; font-size: .72rem; margin-bottom: 2px; }
+    .cal-chip { display: block; margin-top: 2px; padding: 1px 5px; border-radius: 4px; color: #fff; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-more { display: block; color: #aaa; font-size: .66rem; margin-top: 2px; }
+</style>
+
+<!-- ============================================================
+     INVENTORY (data comes from the MySQL database)
+     ============================================================ -->
+<section id="menu">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="stitle">Employee <span>Inventory</span></h2>
+            <div class="sline"></div>
+        </div>
+
+        @if (Model.DbError != null)
+        {
+            <div class="alert alert-danger">
+                <strong>Could not read the database.</strong> Check that MySQL (XAMPP) is running and that
+                <code>ConnectionStrings:DefaultConnection</code> in <code>appsettings.json</code> is correct.<br />
+                <small>@Model.DbError</small>
+            </div>
+        }
+
+        <!-- Search + filter buttons + actions -->
+        <div class="text-center mb-4">
+            <div class="mx-auto mb-3" style="max-width:420px;position:relative;">
+                <i class="fas fa-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#888;pointer-events:none;"></i>
+                <input type="search" id="productSearch" class="form-control bg-dark text-light border-secondary"
+                       style="padding-left:38px;" placeholder="Search products by name..." autocomplete="off" />
+            </div>
+            <button type="button" class="filtbtn active" data-f="all">All</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button type="button" class="filtbtn" data-f="@c.Id">@c.Pavadinimas</button>
+            }
+            <button type="button" class="filtbtn" data-f="sale"><i class="fas fa-tags"></i> On Sale</button>
+            <div class="mt-3">
+                <button type="button" class="btn btn-success px-3 py-2 fw-semibold shadow-sm" id="openAddProductBtn" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-plus-circle me-1"></i> Add New Item
+                </button>
+                <button type="button" class="btn btn-warning ms-md-2 px-3 py-2 fw-semibold shadow-sm" id="openDiscountBtn" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-percent me-1"></i> Add Promotion
+                </button>
+                <a href="#promos" class="btn btn-dark ms-md-2 px-3 py-2 fw-semibold shadow-sm" style="border-radius:6px;font-size:.9rem;">
+                    <i class="fas fa-calendar-alt me-1"></i> Promotions Calendar
+                </a>
+            </div>
+        </div>
+
+        @if (Model.DbError == null && !Model.Products.Any())
+        {
+            <p class="text-center text-muted">The inventory is empty. Click <strong>Add New Item</strong> to add your first product.</p>
+        }
+
+        <p id="noProducts" class="text-center text-muted" style="display:none;">No products match your search.</p>
+
+        <div class="row g-4" id="mgrid">
+            @foreach (var p in Model.Products)
+            {
+                var active = Model.ActiveDiscountFor(p);
+                var next = active == null ? Model.NextDiscountFor(p) : null;
+                <div class="col-sm-6 col-lg-4 mwrap" data-name="@p.Pavadinimas.ToLowerInvariant()" data-c="@p.KategorijaId" data-sale="@(active != null ? 1 : 0)">
+                    <div class="mcard" data-id="@p.Id">
+                        <div class="mimg">
+                            <div class="noimg"><i class="fas fa-wine-bottle"></i></div>
+                            @if (active != null)
+                            {
+                                <div class="mbdg hot"><i class="fas fa-tags"></i> @("-" + active.Procentas + "%")</div>
+                            }
+                            else
+                            {
+                                <div class="mbdg"><i class="fas fa-boxes"></i> Stock: @p.Likutis</div>
+                            }
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@p.Kategorija &bull; @p.Turis.ToString("0.###", inv) L</div>
+                            <div class="mtit">@p.Pavadinimas</div>
+                            <div class="mdesc">@(string.IsNullOrWhiteSpace(p.Aprasymas) ? "Sandėlio prekė" : p.Aprasymas)</div>
+                            <div class="mfoot">
+                                <div>
+                                    @if (active != null)
+                                    {
+                                        <div class="mprice"><s class="old">@E(p.Kaina)</s> @E(Model.PriceAfter(p, active))</div>
+                                        <div class="promo-note">Sale until @active.PabaigosData.ToString("d MMM", inv)</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="mprice">@E(p.Kaina)</div>
+                                        if (next != null)
+                                        {
+                                            <div class="promo-note upcoming">Next: @("-" + next.Procentas + "%") from @next.PradziosData.ToString("d MMM", inv)</div>
+                                        }
+                                    }
+                                    <div style="font-size:.8rem;color:#aaa;">Bulk: @E(p.DidmenineKaina) &bull; Stock: @p.Likutis</div>
+                                </div>
+                                <button type="button" class="madd" title="Edit Item"><i class="fas fa-edit"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     PROMOTIONS CALENDAR + LIST
+     ============================================================ -->
+<section id="promos">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 class="stitle" style="color:#fff;">Promotions <span>Calendar</span></h2>
+            <div class="sline"></div>
+            <p class="text-muted" style="font-size:.9rem;">Click a day to start a promotion on that date, or click a coloured bar to edit it.</p>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-light btn-sm" id="calPrev"><i class="fas fa-chevron-left"></i></button>
+                <strong class="text-light px-2" id="calTitle" style="min-width:150px;text-align:center;"></strong>
+                <button type="button" class="btn btn-outline-light btn-sm" id="calNext"><i class="fas fa-chevron-right"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-sm ms-2" id="calToday">Today</button>
+            </div>
+            <button type="button" class="btn btn-warning fw-semibold" id="openDiscountBtn2"><i class="fas fa-percent me-1"></i> Add Promotion</button>
+        </div>
+
+        <div class="cal-wrap"><div class="cal" id="calGrid"></div></div>
+
+        <div class="table-responsive mt-4">
+            <table class="table table-dark table-sm align-middle mb-0">
+                <thead>
+                    <tr><th>Applies to</th><th>Discount</th><th>Period</th><th>Status</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                @if (!Model.Discounts.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-3">No promotions scheduled yet.</td></tr>
+                }
+                @foreach (var d in Model.Discounts)
+                {
+                    var status = d.StatusOn(Model.Today);
+                    <tr>
+                        <td>
+                            @if (d.PrekeId != null)
+                            {
+                                <span class="badge bg-secondary">Product</span> @d.Taikoma
+                            }
+                            else
+                            {
+                                <span class="badge bg-info text-dark">Category</span> @d.Taikoma
+                            }
+                        </td>
+                        <td>@("-" + d.Procentas + "%")</td>
+                        <td>@d.PradziosData.ToString("d MMM yyyy", inv) &rarr; @d.PabaigosData.ToString("d MMM yyyy", inv)</td>
+                        <td><span class="badge @(status == "Active" ? "bg-success" : status == "Upcoming" ? "bg-warning text-dark" : status == "Disabled" ? "bg-danger" : "bg-secondary")">@status</span></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-light btn-edit-discount" data-id="@d.Id" title="Edit"><i class="fas fa-edit"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-discount" data-id="@d.Id" title="Delete"><i class="fas fa-trash-alt"></i></button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ADD / EDIT PRODUCT MODAL
+     ============================================================ -->
+<div class="pm-ov" id="productPop">
+    <div class="pm-box">
+        <button type="button" class="pm-x" data-close><i class="fas fa-times"></i></button>
+        <h3 class="pm-h" id="productTitle"></h3>
+
+        <form id="productForm" autocomplete="off">
+            <input type="hidden" name="Id" value="0" />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Product Name</label>
+                    <input type="text" name="Pavadinimas" maxlength="120" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Imperial Stout" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Category</label>
+                    <select name="KategorijaId" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.Id">@c.Pavadinimas</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Volume (L)</label>
+                    <input type="number" name="Turis" step="0.001" min="0.001" value="0.750" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Price (&euro;)</label>
+                    <input type="number" name="Kaina" step="0.01" min="0.01" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Bulk Price (&euro;)</label>
+                    <input type="number" name="DidmenineKaina" step="0.01" min="0" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Stock (pcs)</label>
+                    <input type="number" name="Likutis" step="1" min="0" value="20" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Minimum stock (pcs)</label>
+                    <input type="number" name="MinimalusLikutis" step="1" min="0" value="10" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <textarea name="Aprasymas" rows="3" class="form-control bg-dark text-light border-secondary" placeholder="Flavor profile, notes, etc..."></textarea>
+                </div>
+                <div class="col-12 mt-2">
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Save Product</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Only shown when editing an existing product -->
+        <div id="productEditExtras" class="row g-2 mt-1" style="display:none;">
+            <div class="col-6">
+                <button type="button" id="pAddPromo" class="btn btn-warning w-100 btn-sm fw-semibold"><i class="fas fa-percent me-1"></i> Add promotion</button>
+            </div>
+            <div class="col-6">
+                <button type="button" id="pDelete" class="btn btn-outline-danger w-100 btn-sm fw-semibold"><i class="fas fa-trash-alt me-1"></i> Delete product</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     ADD / EDIT PROMOTION MODAL
+     ============================================================ -->
+<div class="pm-ov" id="discountPop">
+    <div class="pm-box">
+        <button type="button" class="pm-x" data-close><i class="fas fa-times"></i></button>
+        <h3 class="pm-h" id="discountTitle"></h3>
+
+        <form id="discountForm" autocomplete="off">
+            <input type="hidden" name="Id" value="0" />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Discount (%)</label>
+                    <input type="number" name="Procentas" min="1" max="90" step="1" value="10" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" name="Aktyvi" id="dActive" checked />
+                        <label class="form-check-label text-light" for="dActive">Promotion is switched on</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Apply to</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="TaikomaTipas" id="ttProduct" value="product" checked />
+                        <label class="btn btn-outline-light" for="ttProduct"><i class="fas fa-wine-bottle me-1"></i> One product</label>
+                        <input type="radio" class="btn-check" name="TaikomaTipas" id="ttCategory" value="category" />
+                        <label class="btn btn-outline-light" for="ttCategory"><i class="fas fa-layer-group me-1"></i> Whole category</label>
+                    </div>
+                </div>
+                <div class="col-12" id="dProductWrap">
+                    <select name="PrekeId" data-combo="Type a product name..." class="form-select bg-dark text-light border-secondary">
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.Id">@p.Pavadinimas (@p.Kategorija)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12" id="dCategoryWrap" style="display:none;">
+                    <select name="KategorijaId" data-combo="Type a category name..." class="form-select bg-dark text-light border-secondary">
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.Id">@c.Pavadinimas</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Starts on</label>
+                    <input type="date" name="PradziosData" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Ends on</label>
+                    <input type="date" name="PabaigosData" class="form-control bg-dark text-light border-secondary" required />
+                </div>
+                <div class="col-12">
+                    <div class="sched" id="discSchedule"></div>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-warning w-100 py-2 fw-bold"><i class="fas fa-check me-2"></i> Save Promotion</button>
+                </div>
+            </div>
+        </form>
+
+        <button type="button" id="dDelete" class="btn btn-outline-danger w-100 btn-sm fw-semibold mt-2" style="display:none;">
+            <i class="fas fa-trash-alt me-1"></i> Delete promotion
+        </button>
+    </div>
+</div>
+
+<!-- Back to top -->
+<div id="toasts"></div>
+<button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-chevron-up"></i></button>
+
+@section Scripts {
+    <script>
+        window.EMPLOYEE = {
+            today: "@todayIso",
+            products: @Html.Raw(productsJson),
+            discounts: @Html.Raw(discountsJson),
+            urls: @Html.Raw(urlsJson)
+        };
+    </script>
+    <script src="~/js/mainEmployee.js" asp-append-version="true"></script>
+}
