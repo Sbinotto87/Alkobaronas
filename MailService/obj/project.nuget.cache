@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "dgSpecHash": "7vFFIzcDHZ8=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\ggnac\\Documents\\GitHub\\MailService\\MailService.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ggnac\\.nuget\\packages\\bouncycastle.cryptography\\2.7.0\\bouncycastle.cryptography.2.7.0.nupkg.sha512",
+    "C:\\Users\\ggnac\\.nuget\\packages\\mailkit\\4.18.2\\mailkit.4.18.2.nupkg.sha512",
+    "C:\\Users\\ggnac\\.nuget\\packages\\microsoft.bcl.cryptography\\10.0.13\\microsoft.bcl.cryptography.10.0.13.nupkg.sha512",
+    "C:\\Users\\ggnac\\.nuget\\packages\\mimekit\\4.18.2\\mimekit.4.18.2.nupkg.sha512",
+    "C:\\Users\\ggnac\\.nuget\\packages\\system.formats.asn1\\10.0.13\\system.formats.asn1.10.0.13.nupkg.sha512",
+    "C:\\Users\\ggnac\\.nuget\\packages\\system.security.cryptography.pkcs\\10.0.13\\system.security.cryptography.pkcs.10.0.13.nupkg.sha512"
+  ],
+  "logs": []
+}
