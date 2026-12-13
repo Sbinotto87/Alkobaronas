@@ -12,7 +12,7 @@ namespace Alkobaronas.Controllers
 
     public class DueRecurringOrderDto
     {
-        public uint Id { get; set; }    
+        public uint Id { get; set; }
         public DateTime? Data { get; set; }
         public DateTime? PristatymoData { get; set; }
         public int BendrasKiekis { get; set; }
@@ -29,12 +29,47 @@ namespace Alkobaronas.Controllers
     public class HomeProviderController : Controller
     {
         private readonly string _connectionString;
-        private const uint DefaultSupplierId = 5; // Iš testinių duomenų (tiekejas)
 
         public HomeProviderController(IConfiguration configuration)
         {
             _connectionString = configuration.GetConnectionString("Default")
                 ?? throw new InvalidOperationException("Missing DefaultConnection");
+        }
+
+        private static async Task<uint?> ResolveCurrentSupplierIdAsync(
+            MySqlConnection conn,
+            MySqlTransaction? tx,
+            ClaimsPrincipal user)
+        {
+            var idClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!uint.TryParse(idClaim, out uint claimId) || claimId == 0)
+                return null;
+
+            var emailClaim = user.FindFirstValue(ClaimTypes.Email);
+            var givenNameClaim = user.FindFirstValue(ClaimTypes.GivenName);
+            var surnameClaim = user.FindFirstValue(ClaimTypes.Surname);
+
+            const string sql = @"
+                SELECT id
+                FROM `naudotojas`
+                WHERE id = @id
+                  AND role = 'tiekejas'
+                  AND (@email = '' OR el_pastas = @email)
+                  AND (@vardas = '' OR vardas = @vardas)
+                  AND (@pavarde = '' OR pavarde = @pavarde)
+                LIMIT 1;";
+
+            await using var cmd = new MySqlCommand(sql, conn, tx);
+            cmd.Parameters.AddWithValue("@id", claimId);
+            cmd.Parameters.AddWithValue("@email", emailClaim?.Trim() ?? string.Empty);
+            cmd.Parameters.AddWithValue("@vardas", givenNameClaim?.Trim() ?? string.Empty);
+            cmd.Parameters.AddWithValue("@pavarde", surnameClaim?.Trim() ?? string.Empty);
+
+            var result = await cmd.ExecuteScalarAsync();
+            if (result == null || result == DBNull.Value)
+                return null;
+
+            return Convert.ToUInt32(result);
         }
 
         [HttpGet]
@@ -213,6 +248,13 @@ namespace Alkobaronas.Controllers
 
             try
             {
+                var supplierId = await ResolveCurrentSupplierIdAsync(conn, tx, User);
+                if (!supplierId.HasValue)
+                {
+                    await tx.RollbackAsync();
+                    return Unauthorized(new { message = "Nepavyko patvirtinti prisijungusio tiekėjo paskyros." });
+                }
+
                 uint? firstStockId = null;
 
                 foreach (var item in req.Items)
@@ -259,7 +301,7 @@ namespace Alkobaronas.Controllers
                 uint papId;
                 await using (var pcmd = new MySqlCommand(insPap, conn, tx))
                 {
-                    pcmd.Parameters.AddWithValue("@tiekejasId", DefaultSupplierId);
+                    pcmd.Parameters.AddWithValue("@tiekejasId", supplierId.Value);
                     pcmd.Parameters.AddWithValue("@stockId", (object?)firstStockId ?? DBNull.Value);
                     pcmd.Parameters.AddWithValue("@kiekis", totalQty);
                     pcmd.Parameters.AddWithValue("@months", req.EveryMonths);
@@ -353,17 +395,23 @@ namespace Alkobaronas.Controllers
             await using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
 
+            var currentUserId = await ResolveCurrentSupplierIdAsync(conn, null, User);
+            if (!currentUserId.HasValue)
+                return Unauthorized();
+
             // 1. Advance orders older than CURRENT_DATE without adding stock
             const string overdueSql = @"
         SELECT id, sandelio_irasas_id
         FROM papildymas
-        WHERE pristatymo_data IS NOT NULL
+        WHERE tiekejas_id = @tiekejasId
+          AND pristatymo_data IS NOT NULL
           AND pristatymo_data < CURRENT_DATE;";
 
             var overdueOrders = new List<(uint Id, uint? StockId)>();
             await using (var ovCmd = new MySqlCommand(overdueSql, conn))
-            await using (var ovReader = await ovCmd.ExecuteReaderAsync())
             {
+                ovCmd.Parameters.AddWithValue("@tiekejasId", currentUserId.Value);
+                await using var ovReader = await ovCmd.ExecuteReaderAsync();
                 while (await ovReader.ReadAsync())
                 {
                     var sidOrd = ovReader.GetOrdinal("sandelio_irasas_id");
@@ -381,16 +429,15 @@ namespace Alkobaronas.Controllers
             UPDATE papildymas
             SET data = CURRENT_DATE,
                 pristatymo_data = DATE_ADD(CURRENT_DATE, INTERVAL @months MONTH)
-            WHERE id = @id;";
+            WHERE id = @id
+              AND tiekejas_id = @tiekejasId;";
 
                 await using var updCmd = new MySqlCommand(advanceOverdueSql, conn);
                 updCmd.Parameters.AddWithValue("@months", months);
                 updCmd.Parameters.AddWithValue("@id", ov.Id);
+                updCmd.Parameters.AddWithValue("@tiekejasId", currentUserId.Value);
                 await updCmd.ExecuteNonQueryAsync();
             }
-
-            if (!uint.TryParse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier), out uint currentUserId))
-                return Unauthorized();
 
             // 2. Fetch orders due today (pristatymo_data <= CURRENT_DATE) for the connected user
             const string sql = @"
@@ -411,7 +458,7 @@ namespace Alkobaronas.Controllers
             var ordersById = new Dictionary<uint, DueRecurringOrderDto>();
 
             await using var cmd = new MySqlCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@tiekejasId", currentUserId);
+            cmd.Parameters.AddWithValue("@tiekejasId", currentUserId.Value);
             await using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
@@ -467,16 +514,25 @@ namespace Alkobaronas.Controllers
 
             try
             {
+                var currentUserId = await ResolveCurrentSupplierIdAsync(conn, tx, User);
+                if (!currentUserId.HasValue)
+                {
+                    await tx.RollbackAsync();
+                    return Unauthorized();
+                }
+
                 uint? stockId = null;
                 const string getOrderSql = @"
             SELECT sandelio_irasas_id
             FROM papildymas
             WHERE id = @papId
+              AND tiekejas_id = @tiekejasId
             LIMIT 1;";
 
                 await using (var ordCmd = new MySqlCommand(getOrderSql, conn, tx))
                 {
                     ordCmd.Parameters.AddWithValue("@papId", req.Id);
+                    ordCmd.Parameters.AddWithValue("@tiekejasId", currentUserId.Value);
                     var result = await ordCmd.ExecuteScalarAsync();
                     if (result == null)
                     {
@@ -542,12 +598,14 @@ namespace Alkobaronas.Controllers
             UPDATE papildymas
             SET data = CURRENT_DATE,
                 pristatymo_data = DATE_ADD(CURRENT_DATE, INTERVAL @months MONTH)
-            WHERE id = @papId;";
+            WHERE id = @papId
+              AND tiekejas_id = @tiekejasId;";
 
                 await using (var updCmd = new MySqlCommand(updateDateSql, conn, tx))
                 {
                     updCmd.Parameters.AddWithValue("@months", months);
                     updCmd.Parameters.AddWithValue("@papId", req.Id);
+                    updCmd.Parameters.AddWithValue("@tiekejasId", currentUserId.Value);
                     await updCmd.ExecuteNonQueryAsync();
                 }
 
