@@ -53,6 +53,22 @@
                     <a href="@Url.Action("Manage", "Account")" class="btn btn-outline-light btn-sm px-3 py-2" style="border-color: #444; border-radius: 20px;" title="Account Management">
                         <i class="fas fa-user-circle text-warning me-1"></i> Account
                     </a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline m-0">
+                            <button type="submit" class="btn btn-outline-light btn-sm px-3 py-2"
+                                    style="border-color: #444; border-radius: 20px;" title="Log out">
+                                <i class="fas fa-sign-out-alt text-danger me-1"></i> Logout
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Login", "Account")" class="btn btn-outline-light btn-sm px-3 py-2"
+                           style="border-color: #444; border-radius: 20px;" title="Log in">
+                            <i class="fas fa-sign-in-alt text-warning me-1"></i> Login
+                        </a>
+                    }
                 </div>
             </div>
         </div>
