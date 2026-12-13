@@ -115,11 +115,7 @@ namespace Alkobaronas.Controllers
             return user.Role switch
             {
                 "tiekejas" => RedirectToAction("Index", "HomeProvider"),
-<<<<<<< Updated upstream
-                // "pardavejas" has no portal yet - send to Home until you build one
-=======
-                // "tiekejas" has no portal yet - send to Home until you build one
->>>>>>> Stashed changes
+                "pardavejas" => RedirectToAction("Index", "Employee"),
                 _ => RedirectToAction("Index", "Home")
             };
         }
@@ -204,10 +200,10 @@ namespace Alkobaronas.Controllers
             {
                 TempData["EmailMessage"] = $"Verification email sent to {user.ElPastas}. Check your inbox.";
             }
-            else if (normalizedUser == "employee")
-            {
-                return RedirectToAction("Index", "Employee");
-            }
+            //else if (normalizedUser == "employee")
+            //{
+            //    return RedirectToAction("Index", "Employee");
+            //}
             else
             {
                 // Demo fallback: mail service is down, show the link on the page instead
