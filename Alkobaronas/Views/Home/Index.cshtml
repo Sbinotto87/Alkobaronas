@@ -1,4 +1,6 @@
-﻿@{
+﻿@model Alkobaronas.Models.HomeViewModel
+@using Alkobaronas.Models
+@{
     ViewData["Title"] = "Home Page";
 }
 
@@ -76,39 +78,23 @@
         <div class="row g-3 justify-content-center">
             <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="0">
                 <div class="catcard active" data-filter="all">
-                    <img class="catimg" src="~/img/category/all.jpg" alt="All Drinks" />
+                    <img class="catimg" src="@Url.Content("~/img/category/all.jpg")" alt="All Drinks" />
                     <div class="catnm">All Bottles</div>
-                    <div class="catct">120 items</div>
+                    <div class="catct">@Model.Products.Count items</div>
                 </div>
             </div>
-            <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="70">
-                <div class="catcard" data-filter="wine">
-                    <img class="catimg" src="~/img/category/wine.jpg" alt="Wine" />
-                    <div class="catnm">Wine</div>
-                    <div class="catct">45 items</div>
+            @{ var delay = 70; }
+            @foreach (var c in Model.Categories)
+            {
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="@delay">
+                    <div class="catcard" data-filter="@("c" + c.Id)">
+                        <img class="catimg" src="@Url.Content("~/img/" + ShopFormat.CategoryImage(c.Pavadinimas))" alt="@c.Pavadinimas" />
+                        <div class="catnm">@c.Pavadinimas</div>
+                        <div class="catct">@c.Kiekis items</div>
+                    </div>
                 </div>
-            </div>
-            <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="140">
-                <div class="catcard" data-filter="beer">
-                    <img class="catimg" src="~/img/category/beer.jpg" alt="Beer" />
-                    <div class="catnm">Beer</div>
-                    <div class="catct">35 items</div>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="210">
-                <div class="catcard" data-filter="ciders">
-                    <img class="catimg" src="~/img/category/cider.jpg" alt="Ciders" />
-                    <div class="catnm">Ciders</div>
-                    <div class="catct">18 items</div>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4 col-md-3 col-lg-2" data-aos="zoom-in" data-aos-delay="280">
-                <div class="catcard" data-filter="spirits">
-                    <img class="catimg" src="~/img/category/spirits.jpg" alt="Spirits" />
-                    <div class="catnm">Spirits</div>
-                    <div class="catct">22 items</div>
-                </div>
-            </div>
+                delay += 70;
+            }
         </div>
     </div>
 </section>
@@ -125,191 +111,54 @@
         <!-- Filter buttons -->
         <div class="text-center mb-4" data-aos="fade-up">
             <button class="filtbtn active" data-f="all">All</button>
-            <button class="filtbtn" data-f="wine">Wine</button>
-            <button class="filtbtn" data-f="beer">Beer</button>
-            <button class="filtbtn" data-f="ciders">Ciders</button>
-            <button class="filtbtn" data-f="spirits">Spirits</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button class="filtbtn" data-f="@("c" + c.Id)">@c.Pavadinimas</button>
+            }
         </div>
         <div class="row g-4" id="mgrid">
-            <!-- CARD 1: Wine -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="wine" data-aos="fade-up">
-                <div class="mcard"
-                     data-img="~/img/menu/wine1.jpg"
-                     data-title="Reserve Cabernet Sauvignon"
-                     data-cat="Wine"
-                     data-price="$24.99" data-old="$32.99"
-                     data-rating="4.9" data-reviews="128"
-                     data-cal="13.5% ABV" data-time="750ml"
-                     data-desc="Rich full-bodied red wine with deep notes of blackberry, cassis, and a hint of French oak finish. Perfect paired with artisan cheeses and grilled steak."
-                     data-tags="Red Wine,Reserve,Dry">
-                    <div class="mimg">
-                        <img src="~/img/menu/wine1.jpg" alt="Cabernet Sauvignon" />
-                        <div class="mbdg hot"><i class="fas fa-star"></i> Featured</div>
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Wine</div>
-                        <div class="mtit">Reserve Cabernet Sauvignon</div>
-                        <div class="mdesc">Rich red with notes of blackberry, cassis, and French oak finish</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$24.99 <small>$32.99</small></div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(128)</span></div>
+            @foreach (var p in Model.Products)
+            {
+                var img = Url.Content("~/img/" + ShopFormat.ProductImage(p.Kategorija));
+                var stockText = p.Likutis > 0 ? p.Likutis + " in stock" : "Out of stock";
+                <div class="col-sm-6 col-lg-4 mwrap" data-c="@("c" + p.KategorijaId)" data-aos="fade-up">
+                    <div class="mcard"
+                         data-id="@p.Id"
+                         data-img="@img"
+                         data-title="@p.Pavadinimas"
+                         data-cat="@p.Kategorija"
+                         data-price="@ShopFormat.Money(p.GalutineKaina)" data-old="@(p.TuriNuolaida ? ShopFormat.Money(p.Kaina) : "")"
+                         data-rating="" data-reviews=""
+                         data-cal="@stockText" data-time="@ShopFormat.Volume(p.Turis)"
+                         data-desc="@p.Aprasymas"
+                         data-tags="@p.Kategorija,@ShopFormat.Volume(p.Turis)">
+                        <div class="mimg">
+                            <img src="@img" alt="@p.Pavadinimas" />
+                            @if (p.Likutis <= 0)
+                            {
+                                <div class="mbdg"><i class="fas fa-ban"></i> Out of stock</div>
+                            }
+                            else if (p.TuriNuolaida)
+                            {
+                                <div class="mbdg hot"><i class="fas fa-fire"></i> -@(p.NuolaidaProc)%</div>
+                            }
+                            <div class="mhrt"><i class="far fa-heart"></i></div>
+                        </div>
+                        <div class="mbody">
+                            <div class="mcat">@p.Kategorija</div>
+                            <div class="mtit">@p.Pavadinimas</div>
+                            <div class="mdesc">@p.Aprasymas</div>
+                            <div class="mfoot">
+                                <div>
+                                    <div class="mprice">@ShopFormat.Money(p.GalutineKaina) @if (p.TuriNuolaida) { <small>@ShopFormat.Money(p.Kaina)</small> }</div>
+                                    <div class="mstars"><span style="color:#bbb;font-size:.7rem;">@ShopFormat.Volume(p.Turis)</span></div>
+                                </div>
+                                <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
                             </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
                         </div>
                     </div>
                 </div>
-            </div>
-            <!-- CARD 2: Beer -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="beer" data-aos="fade-up" data-aos-delay="80">
-                <div class="mcard"
-                     data-img="~/img/menu/beer1.jpg"
-                     data-title="Hazy IPA Craft Brew"
-                     data-cat="Beer"
-                     data-price="$14.99" data-old="$17.99"
-                     data-rating="4.8" data-reviews="95"
-                     data-cal="6.8% ABV" data-time="4-pack (330ml)"
-                     data-desc="Juicy, unfiltered India Pale Ale loaded with tropical citrus and stone fruit hop aromas. Smooth mouthfeel with a refreshing citrus kick."
-                     data-tags="IPA,Craft,Unfiltered">
-                    <div class="mimg">
-                        <img src="~/img/menu/beer1.jpg" alt="Hazy IPA" />
-                        <div class="mbdg new"><i class="fas fa-star"></i> Popular</div>
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Beer</div>
-                        <div class="mtit">Hazy IPA Craft Brew</div>
-                        <div class="mdesc">Unfiltered IPA with tropical citrus notes and a smooth finish</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$14.99 <small>$17.99</small></div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(95)</span></div>
-                            </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 3: Ciders -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="ciders" data-aos="fade-up" data-aos-delay="160">
-                <div class="mcard"
-                     data-img="~/img/menu/cider1.jpg"
-                     data-title="Crisp Orchard Apple Cider"
-                     data-cat="Ciders"
-                     data-price="$11.99" data-old="$14.99"
-                     data-rating="5.0" data-reviews="210"
-                     data-cal="4.5% ABV" data-time="4-pack (500ml)"
-                     data-desc="Crafted from hand-picked fresh pressed heritage apples. Naturally gluten-free, perfectly balanced between sweet and tart."
-                     data-tags="Gluten-Free,Sweet,Refreshing">
-                    <div class="mimg">
-                        <img src="~/img/menu/cider1.jpg" alt="Apple Cider" />
-                        <div class="mbdg"><i class="fas fa-star"></i> Best Seller</div>
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Ciders</div>
-                        <div class="mtit">Crisp Orchard Apple Cider</div>
-                        <div class="mdesc">Hand-pressed heritage apples, perfectly balanced between sweet and tart</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$11.99 <small>$14.99</small></div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(210)</span></div>
-                            </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 4: Spirits -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="spirits" data-aos="fade-up">
-                <div class="mcard"
-                     data-img="~/img/menu/spirit1.jpg"
-                     data-title="Small Batch Kentucky Bourbon"
-                     data-cat="Spirits"
-                     data-price="$49.99" data-old=""
-                     data-rating="4.9" data-reviews="74"
-                     data-cal="45.0% ABV" data-time="750ml"
-                     data-desc="Aged in charred white oak barrels yielding rich caramel, vanilla, and toasted nut flavors with a long, warming finish."
-                     data-tags="Bourbon,Aged,Smooth">
-                    <div class="mimg">
-                        <img src="~/img/menu/spirit1.jpg" alt="Bourbon" />
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Spirits</div>
-                        <div class="mtit">Small Batch Kentucky Bourbon</div>
-                        <div class="mdesc">Aged in charred oak with notes of caramel, vanilla, and toasted nuts</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$49.99</div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(74)</span></div>
-                            </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 5: Wine -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="wine" data-aos="fade-up" data-aos-delay="80">
-                <div class="mcard"
-                     data-img="~/img/menu/wine2.jpg"
-                     data-title="Proscuitto-Friendly Sparkling Prosecco"
-                     data-cat="Wine"
-                     data-price="$18.99" data-old="$22.99"
-                     data-rating="4.9" data-reviews="56"
-                     data-cal="11.0% ABV" data-time="750ml"
-                     data-desc="Vibrant Italian sparkling wine with delicate bubbles, refreshing green apple notes, and a crisp white peach finish."
-                     data-tags="Sparkling,Italian,Brut">
-                    <div class="mimg">
-                        <img src="~/img/menu/wine2.jpg" alt="Prosecco" />
-                        <div class="mbdg new"><i class="fas fa-star"></i> New</div>
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Wine</div>
-                        <div class="mtit">Sparkling Prosecco DOC</div>
-                        <div class="mdesc">Delicate bubbles with green apple notes and a crisp white peach finish</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$18.99 <small>$22.99</small></div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(56)</span></div>
-                            </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- CARD 6: Spirits -->
-            <div class="col-sm-6 col-lg-4 mwrap" data-c="spirits" data-aos="fade-up" data-aos-delay="160">
-                <div class="mcard"
-                     data-img="~/img/menu/spirit2.jpg"
-                     data-title="Botanical London Dry Gin"
-                     data-cat="Spirits"
-                     data-price="$36.99" data-old=""
-                     data-rating="4.9" data-reviews="88"
-                     data-cal="40.0% ABV" data-time="750ml"
-                     data-desc="Distilled with hand-forged botanicals, juniper berries, fresh cucumber, and citrus peel. Exceptionally crisp and fragrant."
-                     data-tags="Gin,Botanical,Cocktail">
-                    <div class="mimg">
-                        <img src="~/img/menu/spirit2.jpg" alt="Gin" />
-                        <div class="mbdg hot">Staff Pick</div>
-                        <div class="mhrt"><i class="far fa-heart"></i></div>
-                    </div>
-                    <div class="mbody">
-                        <div class="mcat">Spirits</div>
-                        <div class="mtit">Botanical London Dry Gin</div>
-                        <div class="mdesc">Distilled with hand-forged juniper, cucumber, and citrus peel</div>
-                        <div class="mfoot">
-                            <div>
-                                <div class="mprice">$36.99</div>
-                                <div class="mstars"><i class="fas fa-star"></i> <span style="color:#bbb;font-size:.7rem;">(88)</span></div>
-                            </div>
-                            <button class="madd" title="View Details"><i class="fas fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            }
         </div>
         <!-- end #mgrid -->
         <div class="text-center mt-5"><a href="#" class="btn-red"><i class="fas fa-th-large"></i>View Full Catalogue</a></div>
@@ -341,6 +190,7 @@
         </div>
     </div>
 </div>
+@Html.AntiForgeryToken()
 <!-- Back to top -->
 <button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-chevron-up"></i></button>
 
@@ -353,5 +203,50 @@
     <script>
         // Initialize AOS if needed
         if (typeof AOS !== 'undefined') { AOS.init(); }
+    </script>
+    <script>
+        // Add to Cart: runs before main.js's own handler for #mpAddCart (capture phase) and replaces it.
+        (function () {
+            var currentId = null;
+
+            // remember which product the modal was opened for
+            document.addEventListener('click', function (e) {
+                var card = e.target.closest('.mcard');
+                if (card) currentId = card.dataset.id;
+            }, true);
+
+            document.addEventListener('click', async function (e) {
+                var btn = e.target.closest('#mpAddCart');
+                if (!btn) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (!currentId || btn.disabled) return;
+
+                var original = btn.innerHTML;
+                var qty = parseInt(document.getElementById('mpQnum').textContent, 10) || 1;
+                var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+                btn.disabled = true;
+
+                try {
+                    var resp = await fetch('@Url.Action("Add", "Cart")', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({ prekeId: currentId, kiekis: qty, __RequestVerificationToken: token })
+                    });
+                    var data = await resp.json();
+                    if (data.ok) {
+                        btn.innerHTML = '<i class="fas fa-check"></i> ' + data.message;
+                        setTimeout(function () { btn.innerHTML = original; btn.disabled = false; }, 1500);
+                        return;
+                    }
+                    alert(data.message);
+                    if (data.redirect) { window.location.href = data.redirect; return; }
+                } catch (err) {
+                    alert('Something went wrong, please try again.');
+                }
+                btn.innerHTML = original;
+                btn.disabled = false;
+            }, true);
+        })();
     </script>
 }

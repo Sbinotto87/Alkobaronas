@@ -2,7 +2,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-builder.Services.AddScoped<Alkobaronas.Data.AccountModel>();
+builder.Services.AddScoped<Alkobaronas.Models.AccountModel>();
+builder.Services.AddScoped<Alkobaronas.Models.CatalogRepository>();
+builder.Services.AddScoped<Alkobaronas.Models.CartRepository>();
 builder.Services
     .AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o => { o.LoginPath = "/Account/Login"; o.ExpireTimeSpan = TimeSpan.FromHours(8); });

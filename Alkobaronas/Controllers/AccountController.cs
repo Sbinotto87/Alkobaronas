@@ -1,7 +1,7 @@
 ﻿using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using Alkobaronas.Data;
+using Alkobaronas.Models;
 using Alkobaronas.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -112,11 +112,12 @@ namespace Alkobaronas.Controllers
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-            return user.Role switch
-            {
-                "tiekejas" => RedirectToAction("Index", "HomeProvider"),
-                _ => RedirectToAction("Index", "Home")
-            };
+        return user.Role switch
+        {
+            "tiekejas" => RedirectToAction("Index", "HomeProvider"),
+            "pardavejas" => RedirectToAction("Index", "Employee"),
+            _ => RedirectToAction("Index", "Home")
+        };
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -199,6 +200,7 @@ namespace Alkobaronas.Controllers
             {
                 TempData["EmailMessage"] = $"Verification email sent to {user.ElPastas}. Check your inbox.";
             }
+
             else
             {
                 // Demo fallback: mail service is down, show the link on the page instead

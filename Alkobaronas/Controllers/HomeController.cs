@@ -6,9 +6,15 @@ namespace Alkobaronas.Controllers
 {
     public class HomeController : Controller
     {
-        public IActionResult Index()
+        private readonly CatalogRepository _catalog;
+
+        public HomeController(CatalogRepository catalog) => _catalog = catalog;
+
+        public async Task<IActionResult> Index()
         {
-            return View();
+            var categories = await _catalog.GetCategoriesAsync();
+            var products = await _catalog.GetProductsAsync();
+            return View(new HomeViewModel(categories, products));
         }
 
         public IActionResult Privacy()
@@ -22,11 +28,8 @@ namespace Alkobaronas.Controllers
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-        // Add this Cart action to return Cart.cshtml
+        // Old links to /Home/Cart keep working
         [HttpGet]
-        public IActionResult Cart()
-        {
-            return View();
-        }
+        public IActionResult Cart() => RedirectToAction("Index", "Cart");
     }
 }
