@@ -1,7 +1,7 @@
 ﻿using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using Alkobaronas.Data;
+using Alkobaronas.Models;
 using Alkobaronas.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;

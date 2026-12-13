@@ -1,6 +1,6 @@
 ﻿using MySqlConnector;
 
-namespace Alkobaronas.Data
+namespace Alkobaronas.Models
 {
     public record Naudotojas(
         uint Id, string Vardas, string Pavarde, string ElPastas,
