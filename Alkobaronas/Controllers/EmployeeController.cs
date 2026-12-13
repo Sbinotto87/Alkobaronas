@@ -16,7 +16,7 @@ namespace Alkobaronas.Controllers
 
         public EmployeeController(IConfiguration configuration, IWebHostEnvironment env)
         {
-            _connectionString = configuration.GetConnectionString("DefaultConnection")
+            _connectionString = configuration.GetConnectionString("Default")
                 ?? throw new InvalidOperationException("Missing DefaultConnection");
             _env = env;
         }
