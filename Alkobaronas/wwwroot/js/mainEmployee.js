@@ -156,7 +156,8 @@
         var btn = pForm.querySelector('button[type="submit"]');
         btn.disabled = true;
         var wasEdit = (parseInt(pf['Id'].value, 10) || 0) > 0;
-        var ok = await send(D.urls.saveProduct, {
+        var productId = parseInt(pf['Id'].value, 10) || 0;
+        var ok = await send(productId > 0 ? D.urls.editProduct : D.urls.addProduct, {
             id: parseInt(pf['Id'].value, 10) || 0,
             pavadinimas: pf['Pavadinimas'].value,
             kategorijaId: parseInt(pf['KategorijaId'].value, 10) || 0,
@@ -386,7 +387,7 @@
         var btn = dForm.querySelector('button[type="submit"]');
         btn.disabled = true;
         var wasEditD = (parseInt(df['Id'].value, 10) || 0) > 0;
-        var ok = await send(D.urls.saveDiscount, {
+        var ok = await send(type === 'category' ? D.urls.saveCategoryDiscount : D.urls.saveProductDiscount, {
             id: parseInt(df['Id'].value, 10) || 0,
             procentas: Math.trunc(num(df['Procentas'].value, 0)),
             aktyvi: !!df['Aktyvi'].checked,
@@ -404,8 +405,11 @@
     });
 
     async function deleteDiscount(id) {
+        var d = findDiscount(id);
+        if (!d) return;
         if (!confirm('Delete this promotion?')) return;
-        if (await send(D.urls.deleteDiscount, { id: id })) reloadWithToast('Promotion was successfully deleted.');
+        var url = d.productId ? D.urls.deleteProductDiscount : D.urls.deleteCategoryDiscount;
+        if (await send(url, { id: id })) reloadWithToast('Promotion was successfully deleted.');
     }
     byId('dDelete').addEventListener('click', function () { deleteDiscount(parseInt(this.dataset.id, 10)); });
 

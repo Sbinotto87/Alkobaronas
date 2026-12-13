@@ -112,12 +112,12 @@ namespace Alkobaronas.Controllers
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-            return user.Role switch
-            {
-                "tiekejas" => RedirectToAction("Index", "HomeProvider"),
-                "pardavejas" => RedirectToAction("Index", "Employee"),
-                _ => RedirectToAction("Index", "Home")
-            };
+        return user.Role switch
+        {
+            "tiekejas" => RedirectToAction("Index", "HomeProvider"),
+            "pardavejas" => RedirectToAction("Index", "Employee"),
+            _ => RedirectToAction("Index", "Home")
+        };
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -200,10 +200,7 @@ namespace Alkobaronas.Controllers
             {
                 TempData["EmailMessage"] = $"Verification email sent to {user.ElPastas}. Check your inbox.";
             }
-            //else if (normalizedUser == "employee")
-            //{
-            //    return RedirectToAction("Index", "Employee");
-            //}
+
             else
             {
                 // Demo fallback: mail service is down, show the link on the page instead

@@ -55,8 +55,6 @@ namespace Alkobaronas.Models
         public uint Id { get; set; }
         public string Pavadinimas { get; set; } = string.Empty;
         public uint KategorijaId { get; set; }
-        /// <summary>If filled, this category is used (and created when it does not exist yet).</summary>
-        public string? NaujaKategorija { get; set; }
         public decimal Kaina { get; set; }
         public decimal DidmenineKaina { get; set; }
         public decimal Turis { get; set; } = 0.75m;

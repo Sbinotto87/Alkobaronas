@@ -23,10 +23,13 @@
     }));
     var urlsJson = JsonSerializer.Serialize(new
     {
-        saveProduct = Url.Action("SaveProduct", "Employee"),
-        deleteProduct = Url.Action("DeleteProduct", "Employee"),
-        saveDiscount = Url.Action("SaveDiscount", "Employee"),
-        deleteDiscount = Url.Action("DeleteDiscount", "Employee")
+        addProduct = Url.Action("Save", "AddProduct"),
+        editProduct = Url.Action("Save", "EditProduct"),
+        deleteProduct = Url.Action("Delete", "EditProduct"),
+        saveProductDiscount = Url.Action("Save", "ProductDiscount"),
+        deleteProductDiscount = Url.Action("Delete", "ProductDiscount"),
+        saveCategoryDiscount = Url.Action("Save", "CategoryDiscount"),
+        deleteCategoryDiscount = Url.Action("Delete", "CategoryDiscount")
     });
     var todayIso = Model.Today.ToString("yyyy-MM-dd", inv);
 }
